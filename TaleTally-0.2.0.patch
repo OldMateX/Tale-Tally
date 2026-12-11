@@ -1,0 +1,641 @@
+From 934ce48d31232df7ab4896e404bd6017628160d5 Mon Sep 17 00:00:00 2001
+From: OldMateX <oldmatex@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 05:34:10 +1030
+Subject: [PATCH] 0.2.0: build the widget from real views so it sizes itself on
+ any launcher
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPkHZTeDVosTkPFApPVRqB
+---
+ app/build.gradle.kts                          |   4 +-
+ .../taletally/widget/WidgetRenderer.kt        | 182 ------------------
+ .../taletally/widget/WidgetUpdater.kt         | 100 +++++-----
+ app/src/main/res/drawable/tt_progress.xml     |  16 ++
+ app/src/main/res/layout/widget_front.xml      | 173 +++++++++++++++++
+ app/src/main/res/layout/widget_image.xml      |  13 --
+ app/src/main/res/layout/widget_message.xml    |  19 ++
+ app/src/main/res/xml/widget_front_book.xml    |   2 +-
+ app/src/main/res/xml/widget_front_game.xml    |   2 +-
+ 9 files changed, 265 insertions(+), 246 deletions(-)
+ delete mode 100644 app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetRenderer.kt
+ create mode 100644 app/src/main/res/drawable/tt_progress.xml
+ create mode 100644 app/src/main/res/layout/widget_front.xml
+ delete mode 100644 app/src/main/res/layout/widget_image.xml
+ create mode 100644 app/src/main/res/layout/widget_message.xml
+
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 7f07169..fa4de26 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -10,8 +10,8 @@ android {
+         applicationId = "io.github.oldmatex.taletally"
+         minSdk = 28
+         targetSdk = 36
+-        versionCode = 2
+-        versionName = "0.1.1"
++        versionCode = 3
++        versionName = "0.2.0"
+     }
+ 
+     compileOptions {
+diff --git a/app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetRenderer.kt b/app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetRenderer.kt
+deleted file mode 100644
+index 6ed0b44..0000000
+--- a/app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetRenderer.kt
++++ /dev/null
+@@ -1,182 +0,0 @@
+-package io.github.oldmatex.taletally.widget
+-
+-import android.content.Context
+-import android.graphics.Bitmap
+-import android.graphics.Canvas
+-import android.graphics.Color
+-import android.graphics.Paint
+-import android.graphics.Typeface
+-import android.text.StaticLayout
+-import android.text.TextPaint
+-import android.text.TextUtils
+-import android.util.TypedValue
+-import io.github.oldmatex.taletally.cover.CoverProvider
+-import io.github.oldmatex.taletally.logic.Item
+-import io.github.oldmatex.taletally.logic.Rules
+-
+-/**
+- * Draws a widget as one pure black-and-white picture, so e-ink gets crisp text and the layout can drop lines
+- * when space is short (the time row and rank go first; the score and progress stay).
+- * Sizes: title 30sp (28sp when it wraps), headline 6sp smaller than the title, author 20sp italic,
+- * rank / score / progress 16sp, time labels 13sp. All text is black.
+- */
+-object WidgetRenderer {
+-
+-    private enum class RowKind { RANK, SCORE, TIME, PROGRESS }
+-
+-    private class Row(val kind: RowKind, val height: Float)
+-
+-    fun render(ctx: Context, item: Item?, w: Int, h: Int, message: String? = null): Bitmap {
+-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+-        val canvas = Canvas(bmp)
+-        canvas.drawColor(Color.WHITE)
+-        val dm = ctx.resources.displayMetrics
+-        fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, dm)
+-        fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, dm)
+-
+-        fun paint(sizeSp: Float, bold: Boolean = false, italic: Boolean = false): TextPaint {
+-            val style = (if (bold) Typeface.BOLD else 0) or (if (italic) Typeface.ITALIC else 0)
+-            return TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+-                color = Color.BLACK
+-                textSize = sp(sizeSp)
+-                typeface = Typeface.create(Typeface.SANS_SERIF, style)
+-            }
+-        }
+-
+-        fun layout(text: String, p: TextPaint, width: Int, maxLines: Int): StaticLayout =
+-            StaticLayout.Builder.obtain(text, 0, text.length, p, width)
+-                .setMaxLines(maxLines)
+-                .setEllipsize(TextUtils.TruncateAt.END)
+-                .setIncludePad(false)
+-                .build()
+-
+-        fun wraps(text: String, p: TextPaint, width: Int): Boolean =
+-            StaticLayout.Builder.obtain(text, 0, text.length, p, width).setIncludePad(false).build().lineCount > 1
+-
+-        fun lineHeight(p: TextPaint): Float = p.fontMetrics.let { it.descent - it.ascent }
+-
+-        val pad = dp(10f)
+-        val gap = dp(10f)
+-
+-        if (item == null) {
+-            val p = paint(18f)
+-            val width = (w - 2 * pad).toInt().coerceAtLeast(10)
+-            val l = layout(message ?: "Tale Tally", p, width, 6)
+-            canvas.save()
+-            canvas.translate(pad, (h - l.height) / 2f)
+-            l.draw(canvas)
+-            canvas.restore()
+-            return bmp
+-        }
+-
+-        val boxL = pad
+-        val boxT = pad
+-        val boxR = w - pad
+-        val boxB = h - pad
+-        val boxH = boxB - boxT
+-
+-        // Cover on the left: a fixed width that never depends on the text.
+-        val coverW = minOf(boxH * 2f / 3f, (boxR - boxL) * 0.42f).toInt().coerceAtLeast(1)
+-        val coverBoxH = (coverW * 1.5f).toInt().coerceAtMost(boxH.toInt()).coerceAtLeast(1)
+-        val cover = CoverProvider.get(ctx, item, coverW, coverBoxH)
+-        if (cover != null) {
+-            canvas.drawBitmap(cover, boxL, boxT, null)
+-        } else {
+-            val stroke = Paint().apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = dp(1.5f) }
+-            canvas.drawRect(boxL, boxT, boxL + coverW, boxT + coverBoxH, stroke)
+-            val p = paint(13f)
+-            val l = layout("No cover", p, (coverW - dp(8f)).toInt().coerceAtLeast(1), 2)
+-            canvas.save()
+-            canvas.translate(boxL + dp(4f), boxT + (coverBoxH - l.height) / 2f)
+-            l.draw(canvas)
+-            canvas.restore()
+-        }
+-
+-        val textL = boxL + coverW + gap
+-        val textW = (boxR - textL).toInt().coerceAtLeast(10)
+-        var y = boxT
+-
+-        fun drawLayout(l: StaticLayout) {
+-            canvas.save()
+-            canvas.translate(textL, y)
+-            l.draw(canvas)
+-            canvas.restore()
+-            y += l.height
+-        }
+-
+-        // Title (30sp, or 28sp when it wraps), headline (6sp smaller), author (20sp italic).
+-        val title = item.displayTitle
+-        val bigWraps = wraps(title, paint(30f, bold = true), textW)
+-        val titleSp = if (bigWraps) 28f else 30f
+-        drawLayout(layout(title, paint(titleSp, bold = true), textW, 2))
+-        item.headlineText?.let {
+-            y += dp(2f)
+-            drawLayout(layout(it, paint(titleSp - 6f), textW, 2))
+-        }
+-        item.author?.trim()?.takeIf { it.isNotEmpty() }?.let {
+-            y += dp(2f)
+-            drawLayout(layout(it, paint(20f, italic = true), textW, 1))
+-        }
+-
+-        // Info block. Rows in order: rank, score, time, progress.
+-        val p16 = paint(16f)
+-        val p13 = paint(13f)
+-        val rank = item.rank?.trim()?.takeIf { it.isNotEmpty() }
+-        val scoreText = item.score?.let { if (item.maxScore != null) "Score: $it/${item.maxScore}" else "Score: $it" }
+-        val timeLeft = if (item.totalSeconds > 0) (if (item.isBook) "Read " else "Played ") + Rules.duration(item.totalSeconds) else null
+-        val timeRight = item.leftSeconds?.let { "Left " + Rules.duration(it) }
+-        val progress = item.progress
+-        val barH = dp(12f)
+-
+-        val rowGap = dp(4f)
+-        val rows = ArrayList<Row>()
+-        if (rank != null) rows.add(Row(RowKind.RANK, lineHeight(p16)))
+-        if (scoreText != null) rows.add(Row(RowKind.SCORE, lineHeight(p16)))
+-        if (timeLeft != null) rows.add(Row(RowKind.TIME, lineHeight(p13)))
+-        if (progress != null) rows.add(Row(RowKind.PROGRESS, maxOf(barH, lineHeight(p16))))
+-
+-        val full = rows
+-        val reduced = rows.filter { it.kind == RowKind.SCORE || it.kind == RowKind.PROGRESS }
+-        val minimal = rows.filter { it.kind == RowKind.PROGRESS }
+-        val infoTop = y + dp(8f)
+-        val available = boxB - infoTop
+-
+-        fun need(list: List<Row>): Float = list.sumOf { it.height.toDouble() }.toFloat() + rowGap * (list.size - 1).coerceAtLeast(0)
+-        val chosen = listOf(full, reduced, minimal).firstOrNull { need(it) <= available } ?: emptyList()
+-
+-        var ry = infoTop
+-        for (row in chosen) {
+-            when (row.kind) {
+-                RowKind.RANK -> {
+-                    val t = TextUtils.ellipsize(rank ?: "", p16, textW.toFloat(), TextUtils.TruncateAt.END).toString()
+-                    canvas.drawText(t, textL, ry - p16.fontMetrics.ascent, p16)
+-                }
+-                RowKind.SCORE -> canvas.drawText(scoreText ?: "", textL, ry - p16.fontMetrics.ascent, p16)
+-                RowKind.TIME -> {
+-                    val base = ry - p13.fontMetrics.ascent
+-                    canvas.drawText(timeLeft ?: "", textL, base, p13)
+-                    if (timeRight != null) {
+-                        val rw = p13.measureText(timeRight)
+-                        if (p13.measureText(timeLeft ?: "") + gap + rw <= textW) {
+-                            canvas.drawText(timeRight, textL + textW - rw, base, p13)
+-                        }
+-                    }
+-                }
+-                RowKind.PROGRESS -> {
+-                    val pct = "${Math.round((progress ?: 0.0) * 100)}%"
+-                    val labelW = p16.measureText("100%")
+-                    val barW = textW - labelW - gap
+-                    val barTop = ry + (row.height - barH) / 2f
+-                    val outline = Paint().apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = dp(1.5f) }
+-                    val fill = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL }
+-                    canvas.drawRect(textL, barTop, textL + barW, barTop + barH, outline)
+-                    val filled = (barW * (progress ?: 0.0).coerceIn(0.0, 1.0)).toFloat()
+-                    if (filled > 0f) canvas.drawRect(textL, barTop, textL + filled, barTop + barH, fill)
+-                    canvas.drawText(pct, textL + textW - p16.measureText(pct), ry + (row.height - lineHeight(p16)) / 2f - p16.fontMetrics.ascent, p16)
+-                }
+-            }
+-            ry += row.height + rowGap
+-        }
+-        return bmp
+-    }
+-}
+diff --git a/app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetUpdater.kt b/app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetUpdater.kt
+index 37e23b4..984254a 100644
+--- a/app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetUpdater.kt
++++ b/app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetUpdater.kt
+@@ -5,15 +5,12 @@ import android.content.BroadcastReceiver
+ import android.content.ComponentName
+ import android.content.Context
+ import android.content.Intent
+-import android.content.res.Configuration
+-import android.graphics.Bitmap
+-import android.graphics.Canvas
+-import android.graphics.Color
+-import android.graphics.Paint
++import android.view.View
+ import android.app.PendingIntent
+ import android.widget.RemoteViews
+ import io.github.oldmatex.taletally.LaunchActivity
+ import io.github.oldmatex.taletally.R
++import io.github.oldmatex.taletally.cover.CoverProvider
+ import io.github.oldmatex.taletally.data.Importer
+ import io.github.oldmatex.taletally.data.Store
+ import io.github.oldmatex.taletally.logic.Item
+@@ -23,10 +20,9 @@ import io.github.oldmatex.taletally.logic.Rules
+ object WidgetUpdater {
+ 
+     private val lock = Any()
+-    private const val MAX_PIXELS = 2_500_000
+-
+-    /** Test builds draw a small "drawn for ..." line along the bottom so we can see what each launcher reports. */
+-    private const val SHOW_SIZE_INFO = true
++    /** The cover is made once at this box size; the launcher scales it to the widget. */
++    private const val COVER_W = 480
++    private const val COVER_H = 720
+ 
+     /** Redraw the given widgets of one kind. [withImport] re-reads KOReader and Fabularium first. */
+     fun updateAsync(ctx: Context, ids: IntArray, kind: String, withImport: Boolean, pending: BroadcastReceiver.PendingResult?) {
+@@ -85,12 +81,7 @@ object WidgetUpdater {
+             }
+         }
+         for (id in ids) {
+-            val (w, h) = sizeFor(ctx, mgr, id)
+-            val bitmap = WidgetRenderer.render(ctx, item, w, h, message)
+-            if (SHOW_SIZE_INFO) drawSizeInfo(ctx, bitmap, mgr.getAppWidgetOptions(id))
+-            val views = RemoteViews(ctx.packageName, R.layout.widget_image)
+-            views.setImageViewBitmap(R.id.widget_image, bitmap)
+-            views.setContentDescription(R.id.widget_image, item?.let { Rules.describe(it) } ?: message ?: "Tale Tally")
++            val views = buildViews(ctx, item, message)
+             val open = Intent(ctx, LaunchActivity::class.java)
+                 .putExtra(LaunchActivity.EXTRA_ID, item?.id)
+                 .putExtra(LaunchActivity.EXTRA_KIND, kind)
+@@ -101,41 +92,56 @@ object WidgetUpdater {
+         }
+     }
+ 
+-    /** The widget's size in pixels right now (it changes with orientation and when it is resized). */
+-    private fun sizeFor(ctx: Context, mgr: AppWidgetManager, id: Int): Pair<Int, Int> {
+-        val o = mgr.getAppWidgetOptions(id)
+-        val landscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+-        var wDp = if (landscape) o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) else o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+-        var hDp = if (landscape) o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) else o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+-        if (wDp <= 0) wDp = 250
+-        if (hDp <= 0) hDp = 250
+-        val density = ctx.resources.displayMetrics.density
+-        var w = (wDp * density).toInt().coerceAtLeast(100)
+-        var h = (hDp * density).toInt().coerceAtLeast(100)
+-        val pixels = w.toLong() * h
+-        if (pixels > MAX_PIXELS) {
+-            val scale = Math.sqrt(MAX_PIXELS.toDouble() / pixels)
+-            w = (w * scale).toInt()
+-            h = (h * scale).toInt()
++    private fun show(views: RemoteViews, id: Int, text: String?) {
++        if (text == null) {
++            views.setViewVisibility(id, View.GONE)
++        } else {
++            views.setTextViewText(id, text)
++            views.setViewVisibility(id, View.VISIBLE)
+         }
+-        return Pair(w, h)
+     }
+ 
+-    /** Writes the drawn size and the raw sizes the launcher reported (dp) over the bottom edge of the image. */
+-    private fun drawSizeInfo(ctx: Context, bmp: Bitmap, o: android.os.Bundle) {
+-        val dm = ctx.resources.displayMetrics
+-        val text = "drawn ${bmp.width}x${bmp.height}px  minW ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, -1)}" +
+-            " maxW ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, -1)}" +
+-            " minH ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, -1)}" +
+-            " maxH ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, -1)}dp  d=${dm.density}"
+-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+-            color = Color.BLACK
+-            textSize = 11f * dm.scaledDensity
++    /** Ordinary views filled with text; the launcher sizes them, so there is no guessing the widget's size. */
++    private fun buildViews(ctx: Context, item: Item?, message: String?): RemoteViews {
++        if (item == null) {
++            val v = RemoteViews(ctx.packageName, R.layout.widget_message)
++            val text = message ?: "Tale Tally"
++            v.setTextViewText(R.id.message, text)
++            v.setContentDescription(R.id.widget_root, text)
++            return v
++        }
++        val v = RemoteViews(ctx.packageName, R.layout.widget_front)
++        v.setContentDescription(R.id.widget_root, Rules.describe(item))
++
++        val cover = CoverProvider.get(ctx, item, COVER_W, COVER_H)
++        if (cover != null) {
++            v.setImageViewBitmap(R.id.cover_image, cover)
++            v.setViewVisibility(R.id.cover_image, View.VISIBLE)
++            v.setViewVisibility(R.id.cover_missing, View.GONE)
++        } else {
++            v.setViewVisibility(R.id.cover_image, View.GONE)
++            v.setViewVisibility(R.id.cover_missing, View.VISIBLE)
++        }
++
++        v.setTextViewText(R.id.title, item.displayTitle)
++        show(v, R.id.headline, item.headlineText)
++        show(v, R.id.author, item.author?.trim()?.takeIf { it.isNotEmpty() })
++        show(v, R.id.rank, item.rank?.trim()?.takeIf { it.isNotEmpty() })
++        show(v, R.id.score, item.score?.let { if (item.maxScore != null) "Score: $it/${item.maxScore}" else "Score: $it" })
++
++        val done = if (item.totalSeconds > 0) (if (item.isBook) "Read " else "Played ") + Rules.duration(item.totalSeconds) else null
++        val left = item.leftSeconds?.let { "Left " + Rules.duration(it) }
++        show(v, R.id.time, listOfNotNull(done, left).joinToString("  \u00B7  ").takeIf { it.isNotEmpty() })
++
++        val progress = item.progress
++        if (progress != null) {
++            val p = progress.coerceIn(0.0, 1.0)
++            v.setProgressBar(R.id.progress, 1000, Math.round(p * 1000).toInt(), false)
++            v.setTextViewText(R.id.progress_pct, "${Math.round(p * 100)}%")
++            v.setViewVisibility(R.id.progress_row, View.VISIBLE)
++        } else {
++            v.setViewVisibility(R.id.progress_row, View.GONE)
+         }
+-        val fill = Paint().apply { color = Color.WHITE }
+-        val bar = textPaint.fontSpacing + 4f * dm.density
+-        val canvas = Canvas(bmp)
+-        canvas.drawRect(0f, bmp.height - bar, bmp.width.toFloat(), bmp.height.toFloat(), fill)
+-        canvas.drawText(text, 4f * dm.density, bmp.height - 3f * dm.density - textPaint.descent(), textPaint)
++        return v
+     }
+ }
+diff --git a/app/src/main/res/drawable/tt_progress.xml b/app/src/main/res/drawable/tt_progress.xml
+new file mode 100644
+index 0000000..04ac44e
+--- /dev/null
++++ b/app/src/main/res/drawable/tt_progress.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:id="@android:id/background">
++        <shape android:shape="rectangle">
++            <solid android:color="#FFFFFF" />
++            <stroke android:width="1.5dp" android:color="#000000" />
++        </shape>
++    </item>
++    <item android:id="@android:id/progress">
++        <clip>
++            <shape android:shape="rectangle">
++                <solid android:color="#000000" />
++            </shape>
++        </clip>
++    </item>
++</layer-list>
+diff --git a/app/src/main/res/layout/widget_front.xml b/app/src/main/res/layout/widget_front.xml
+new file mode 100644
+index 0000000..a3519e3
+--- /dev/null
++++ b/app/src/main/res/layout/widget_front.xml
+@@ -0,0 +1,173 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Real views, so the launcher lays this out at the widget's true size: nothing is drawn for a guessed size,
++     nothing is stretched. The cover keeps its shape, the gap beside it grows and shrinks, and the text
++     sizes itself to fit. -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/widget_root"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:background="#FFFFFF"
++    android:orientation="horizontal"
++    android:padding="10dp">
++
++    <FrameLayout
++        android:layout_width="0dp"
++        android:layout_height="match_parent"
++        android:layout_weight="4">
++
++        <ImageView
++            android:id="@+id/cover_image"
++            android:layout_width="match_parent"
++            android:layout_height="match_parent"
++            android:scaleType="fitStart" />
++
++        <TextView
++            android:id="@+id/cover_missing"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:text="No cover"
++            android:textColor="#000000"
++            android:textSize="13sp"
++            android:visibility="gone" />
++    </FrameLayout>
++
++    <LinearLayout
++        android:layout_width="0dp"
++        android:layout_height="match_parent"
++        android:layout_marginStart="10dp"
++        android:layout_weight="6"
++        android:orientation="vertical">
++
++        <TextView
++            android:id="@+id/title"
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="3"
++            android:layout_marginTop="0dp"
++            android:autoSizeMaxTextSize="30sp"
++            android:autoSizeMinTextSize="12sp"
++            android:autoSizeStepGranularity="1sp"
++            android:autoSizeTextType="uniform"
++            android:ellipsize="end"
++            android:gravity="start|top"
++            android:includeFontPadding="false"
++            android:maxLines="2"
++            android:textColor="#000000"
++            android:textStyle="bold" />
++        <TextView
++            android:id="@+id/headline"
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="2"
++            android:layout_marginTop="2dp"
++            android:autoSizeMaxTextSize="24sp"
++            android:autoSizeMinTextSize="10sp"
++            android:autoSizeStepGranularity="1sp"
++            android:autoSizeTextType="uniform"
++            android:ellipsize="end"
++            android:gravity="start|top"
++            android:includeFontPadding="false"
++            android:maxLines="2"
++            android:textColor="#000000" />
++        <TextView
++            android:id="@+id/author"
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="1.4"
++            android:layout_marginTop="2dp"
++            android:autoSizeMaxTextSize="20sp"
++            android:autoSizeMinTextSize="10sp"
++            android:autoSizeStepGranularity="1sp"
++            android:autoSizeTextType="uniform"
++            android:ellipsize="end"
++            android:gravity="start|top"
++            android:includeFontPadding="false"
++            android:maxLines="1"
++            android:textColor="#000000"
++            android:textStyle="italic" />
++
++        <View
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="0.4" />
++
++        <TextView
++            android:id="@+id/rank"
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="1"
++            android:layout_marginTop="0dp"
++            android:autoSizeMaxTextSize="16sp"
++            android:autoSizeMinTextSize="9sp"
++            android:autoSizeStepGranularity="1sp"
++            android:autoSizeTextType="uniform"
++            android:ellipsize="end"
++            android:gravity="start|center_vertical"
++            android:includeFontPadding="false"
++            android:maxLines="1"
++            android:textColor="#000000" />
++        <TextView
++            android:id="@+id/score"
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="1"
++            android:layout_marginTop="0dp"
++            android:autoSizeMaxTextSize="16sp"
++            android:autoSizeMinTextSize="9sp"
++            android:autoSizeStepGranularity="1sp"
++            android:autoSizeTextType="uniform"
++            android:ellipsize="end"
++            android:gravity="start|center_vertical"
++            android:includeFontPadding="false"
++            android:maxLines="1"
++            android:textColor="#000000" />
++        <TextView
++            android:id="@+id/time"
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="0.9"
++            android:layout_marginTop="0dp"
++            android:autoSizeMaxTextSize="13sp"
++            android:autoSizeMinTextSize="8sp"
++            android:autoSizeStepGranularity="1sp"
++            android:autoSizeTextType="uniform"
++            android:ellipsize="end"
++            android:gravity="start|center_vertical"
++            android:includeFontPadding="false"
++            android:maxLines="1"
++            android:textColor="#000000" />
++
++        <LinearLayout
++            android:id="@+id/progress_row"
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="1.1"
++            android:gravity="center_vertical"
++            android:orientation="horizontal">
++
++            <ProgressBar
++                android:id="@+id/progress"
++                style="?android:attr/progressBarStyleHorizontal"
++                android:layout_width="0dp"
++                android:layout_height="12dp"
++                android:layout_weight="1"
++                android:max="1000"
++                android:maxHeight="12dp"
++                android:minHeight="12dp"
++                android:progressDrawable="@drawable/tt_progress" />
++
++            <TextView
++                android:id="@+id/progress_pct"
++                android:layout_width="48dp"
++                android:layout_height="match_parent"
++                android:autoSizeMaxTextSize="16sp"
++                android:autoSizeMinTextSize="9sp"
++                android:autoSizeStepGranularity="1sp"
++                android:autoSizeTextType="uniform"
++                android:gravity="end|center_vertical"
++                android:includeFontPadding="false"
++                android:maxLines="1"
++                android:textColor="#000000" />
++        </LinearLayout>
++    </LinearLayout>
++</LinearLayout>
+diff --git a/app/src/main/res/layout/widget_image.xml b/app/src/main/res/layout/widget_image.xml
+deleted file mode 100644
+index b360767..0000000
+--- a/app/src/main/res/layout/widget_image.xml
++++ /dev/null
+@@ -1,13 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:id="@+id/widget_root"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent">
+-
+-    <ImageView
+-        android:id="@+id/widget_image"
+-        android:layout_width="match_parent"
+-        android:layout_height="match_parent"
+-        android:contentDescription="@string/app_name"
+-        android:scaleType="fitCenter" />
+-</FrameLayout>
+diff --git a/app/src/main/res/layout/widget_message.xml b/app/src/main/res/layout/widget_message.xml
+new file mode 100644
+index 0000000..9941c4d
+--- /dev/null
++++ b/app/src/main/res/layout/widget_message.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/widget_root"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:background="#FFFFFF"
++    android:padding="10dp">
++
++    <TextView
++        android:id="@+id/message"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:autoSizeMaxTextSize="22sp"
++        android:autoSizeMinTextSize="10sp"
++        android:autoSizeStepGranularity="1sp"
++        android:autoSizeTextType="uniform"
++        android:gravity="center"
++        android:textColor="#000000" />
++</LinearLayout>
+diff --git a/app/src/main/res/xml/widget_front_book.xml b/app/src/main/res/xml/widget_front_book.xml
+index c08a89a..bc6b9d1 100644
+--- a/app/src/main/res/xml/widget_front_book.xml
++++ b/app/src/main/res/xml/widget_front_book.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+     android:description="@string/widget_front_book_desc"
+-    android:initialLayout="@layout/widget_image"
++    android:initialLayout="@layout/widget_front"
+     android:minWidth="250dp"
+     android:minHeight="180dp"
+     android:minResizeWidth="160dp"
+diff --git a/app/src/main/res/xml/widget_front_game.xml b/app/src/main/res/xml/widget_front_game.xml
+index 261b455..c642086 100644
+--- a/app/src/main/res/xml/widget_front_game.xml
++++ b/app/src/main/res/xml/widget_front_game.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+     android:description="@string/widget_front_game_desc"
+-    android:initialLayout="@layout/widget_image"
++    android:initialLayout="@layout/widget_front"
+     android:minWidth="250dp"
+     android:minHeight="180dp"
+     android:minResizeWidth="160dp"
+-- 
+2.43.0
+
