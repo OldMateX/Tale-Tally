@@ -6,6 +6,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.app.PendingIntent
 import android.widget.RemoteViews
 import io.github.oldmatex.taletally.LaunchActivity
@@ -20,6 +24,9 @@ object WidgetUpdater {
 
     private val lock = Any()
     private const val MAX_PIXELS = 2_500_000
+
+    /** Test builds draw a small "drawn for ..." line along the bottom so we can see what each launcher reports. */
+    private const val SHOW_SIZE_INFO = true
 
     /** Redraw the given widgets of one kind. [withImport] re-reads KOReader and Fabularium first. */
     fun updateAsync(ctx: Context, ids: IntArray, kind: String, withImport: Boolean, pending: BroadcastReceiver.PendingResult?) {
@@ -80,6 +87,7 @@ object WidgetUpdater {
         for (id in ids) {
             val (w, h) = sizeFor(ctx, mgr, id)
             val bitmap = WidgetRenderer.render(ctx, item, w, h, message)
+            if (SHOW_SIZE_INFO) drawSizeInfo(ctx, bitmap, mgr.getAppWidgetOptions(id))
             val views = RemoteViews(ctx.packageName, R.layout.widget_image)
             views.setImageViewBitmap(R.id.widget_image, bitmap)
             views.setContentDescription(R.id.widget_image, item?.let { Rules.describe(it) } ?: message ?: "Tale Tally")
@@ -111,5 +119,23 @@ object WidgetUpdater {
             h = (h * scale).toInt()
         }
         return Pair(w, h)
+    }
+
+    /** Writes the drawn size and the raw sizes the launcher reported (dp) over the bottom edge of the image. */
+    private fun drawSizeInfo(ctx: Context, bmp: Bitmap, o: android.os.Bundle) {
+        val dm = ctx.resources.displayMetrics
+        val text = "drawn ${bmp.width}x${bmp.height}px  minW ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, -1)}" +
+            " maxW ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, -1)}" +
+            " minH ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, -1)}" +
+            " maxH ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, -1)}dp  d=${dm.density}"
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = 11f * dm.scaledDensity
+        }
+        val fill = Paint().apply { color = Color.WHITE }
+        val bar = textPaint.fontSpacing + 4f * dm.density
+        val canvas = Canvas(bmp)
+        canvas.drawRect(0f, bmp.height - bar, bmp.width.toFloat(), bmp.height.toFloat(), fill)
+        canvas.drawText(text, 4f * dm.density, bmp.height - 3f * dm.density - textPaint.descent(), textPaint)
     }
 }
