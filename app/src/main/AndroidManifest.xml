@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Reads KOReader's and Fabularium's files, and keeps its own database in Documents/TaleTally. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
+    <queries>
+        <package android:name="org.koreader.launcher" />
+        <package android:name="org.koreader.launcher.fdroid" />
+        <package android:name="io.github.oldmatex.fabularium.eink" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:label="Tale Tally"
+        android:requestLegacyExternalStorage="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Widget taps land here, then open KOReader or Fabularium and finish at once. -->
+        <activity
+            android:name=".LaunchActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@style/LaunchTheme" />
+
+        <receiver
+            android:name=".widget.FrontBookWidget"
+            android:exported="true"
+            android:label="Front book">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_front_book" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FrontGameWidget"
+            android:exported="true"
+            android:label="Front game">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_front_game" />
+        </receiver>
+
+        <!-- Fabularium sends this (explicitly, to this package) when a play session ends. -->
+        <receiver
+            android:name=".widget.StatsUpdatedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.oldmatex.fabularium.eink.action.STATS_UPDATED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

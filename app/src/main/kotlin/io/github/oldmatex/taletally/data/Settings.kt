@@ -1,0 +1,39 @@
+package io.github.oldmatex.taletally.data
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
+import java.io.File
+
+/** Where Tale Tally looks for things. The defaults match the Boox setup; each can be changed on the main screen. */
+class Settings(ctx: Context) {
+    private val prefs = ctx.applicationContext.getSharedPreferences("taletally", Context.MODE_PRIVATE)
+    private val root: String = Environment.getExternalStorageDirectory().path
+
+    var koreaderDir: String
+        get() = prefs.getString("koreaderDir", "$root/koreader") ?: "$root/koreader"
+        set(v) = prefs.edit().putString("koreaderDir", v.trim()).apply()
+
+    var booksDir: String
+        get() = prefs.getString("booksDir", "$root/Books") ?: "$root/Books"
+        set(v) = prefs.edit().putString("booksDir", v.trim()).apply()
+
+    var fabDir: String
+        get() = prefs.getString("fabDir", "$root/Fabularium-Eink") ?: "$root/Fabularium-Eink"
+        set(v) = prefs.edit().putString("fabDir", v.trim()).apply()
+
+    /** Tale Tally's own database lives here, where you can see it and copy it. */
+    val dbFile: File get() = File(File(root, "Documents/TaleTally"), "taletally.sqlite3")
+}
+
+object Access {
+    /** Tale Tally needs to read other apps' folders, so it needs all-files access (Android 11+) or storage permission. */
+    fun hasAllFiles(ctx: Context): Boolean =
+        if (Build.VERSION.SDK_INT >= 30) {
+            Environment.isExternalStorageManager()
+        } else {
+            ctx.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED &&
+                ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        }
+}

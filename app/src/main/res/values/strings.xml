@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tale Tally</string>
+    <string name="widget_front_book_desc">The book you are reading: cover, title, series, author, time read and progress.</string>
+    <string name="widget_front_game_desc">The game you last played: cover, title, headline, author, score, rank and progress.</string>
+</resources>
