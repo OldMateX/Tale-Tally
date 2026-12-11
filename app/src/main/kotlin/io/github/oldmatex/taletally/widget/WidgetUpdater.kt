@@ -5,15 +5,12 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
+import android.view.View
 import android.app.PendingIntent
 import android.widget.RemoteViews
 import io.github.oldmatex.taletally.LaunchActivity
 import io.github.oldmatex.taletally.R
+import io.github.oldmatex.taletally.cover.CoverProvider
 import io.github.oldmatex.taletally.data.Importer
 import io.github.oldmatex.taletally.data.Store
 import io.github.oldmatex.taletally.logic.Item
@@ -23,10 +20,9 @@ import io.github.oldmatex.taletally.logic.Rules
 object WidgetUpdater {
 
     private val lock = Any()
-    private const val MAX_PIXELS = 2_500_000
-
-    /** Test builds draw a small "drawn for ..." line along the bottom so we can see what each launcher reports. */
-    private const val SHOW_SIZE_INFO = true
+    /** The cover is made once at this box size; the launcher scales it to the widget. */
+    private const val COVER_W = 480
+    private const val COVER_H = 720
 
     /** Redraw the given widgets of one kind. [withImport] re-reads KOReader and Fabularium first. */
     fun updateAsync(ctx: Context, ids: IntArray, kind: String, withImport: Boolean, pending: BroadcastReceiver.PendingResult?) {
@@ -85,12 +81,7 @@ object WidgetUpdater {
             }
         }
         for (id in ids) {
-            val (w, h) = sizeFor(ctx, mgr, id)
-            val bitmap = WidgetRenderer.render(ctx, item, w, h, message)
-            if (SHOW_SIZE_INFO) drawSizeInfo(ctx, bitmap, mgr.getAppWidgetOptions(id))
-            val views = RemoteViews(ctx.packageName, R.layout.widget_image)
-            views.setImageViewBitmap(R.id.widget_image, bitmap)
-            views.setContentDescription(R.id.widget_image, item?.let { Rules.describe(it) } ?: message ?: "Tale Tally")
+            val views = buildViews(ctx, item, message)
             val open = Intent(ctx, LaunchActivity::class.java)
                 .putExtra(LaunchActivity.EXTRA_ID, item?.id)
                 .putExtra(LaunchActivity.EXTRA_KIND, kind)
@@ -101,41 +92,56 @@ object WidgetUpdater {
         }
     }
 
-    /** The widget's size in pixels right now (it changes with orientation and when it is resized). */
-    private fun sizeFor(ctx: Context, mgr: AppWidgetManager, id: Int): Pair<Int, Int> {
-        val o = mgr.getAppWidgetOptions(id)
-        val landscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        var wDp = if (landscape) o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) else o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-        var hDp = if (landscape) o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) else o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-        if (wDp <= 0) wDp = 250
-        if (hDp <= 0) hDp = 250
-        val density = ctx.resources.displayMetrics.density
-        var w = (wDp * density).toInt().coerceAtLeast(100)
-        var h = (hDp * density).toInt().coerceAtLeast(100)
-        val pixels = w.toLong() * h
-        if (pixels > MAX_PIXELS) {
-            val scale = Math.sqrt(MAX_PIXELS.toDouble() / pixels)
-            w = (w * scale).toInt()
-            h = (h * scale).toInt()
+    private fun show(views: RemoteViews, id: Int, text: String?) {
+        if (text == null) {
+            views.setViewVisibility(id, View.GONE)
+        } else {
+            views.setTextViewText(id, text)
+            views.setViewVisibility(id, View.VISIBLE)
         }
-        return Pair(w, h)
     }
 
-    /** Writes the drawn size and the raw sizes the launcher reported (dp) over the bottom edge of the image. */
-    private fun drawSizeInfo(ctx: Context, bmp: Bitmap, o: android.os.Bundle) {
-        val dm = ctx.resources.displayMetrics
-        val text = "drawn ${bmp.width}x${bmp.height}px  minW ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, -1)}" +
-            " maxW ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, -1)}" +
-            " minH ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, -1)}" +
-            " maxH ${o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, -1)}dp  d=${dm.density}"
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            textSize = 11f * dm.scaledDensity
+    /** Ordinary views filled with text; the launcher sizes them, so there is no guessing the widget's size. */
+    private fun buildViews(ctx: Context, item: Item?, message: String?): RemoteViews {
+        if (item == null) {
+            val v = RemoteViews(ctx.packageName, R.layout.widget_message)
+            val text = message ?: "Tale Tally"
+            v.setTextViewText(R.id.message, text)
+            v.setContentDescription(R.id.widget_root, text)
+            return v
         }
-        val fill = Paint().apply { color = Color.WHITE }
-        val bar = textPaint.fontSpacing + 4f * dm.density
-        val canvas = Canvas(bmp)
-        canvas.drawRect(0f, bmp.height - bar, bmp.width.toFloat(), bmp.height.toFloat(), fill)
-        canvas.drawText(text, 4f * dm.density, bmp.height - 3f * dm.density - textPaint.descent(), textPaint)
+        val v = RemoteViews(ctx.packageName, R.layout.widget_front)
+        v.setContentDescription(R.id.widget_root, Rules.describe(item))
+
+        val cover = CoverProvider.get(ctx, item, COVER_W, COVER_H)
+        if (cover != null) {
+            v.setImageViewBitmap(R.id.cover_image, cover)
+            v.setViewVisibility(R.id.cover_image, View.VISIBLE)
+            v.setViewVisibility(R.id.cover_missing, View.GONE)
+        } else {
+            v.setViewVisibility(R.id.cover_image, View.GONE)
+            v.setViewVisibility(R.id.cover_missing, View.VISIBLE)
+        }
+
+        v.setTextViewText(R.id.title, item.displayTitle)
+        show(v, R.id.headline, item.headlineText)
+        show(v, R.id.author, item.author?.trim()?.takeIf { it.isNotEmpty() })
+        show(v, R.id.rank, item.rank?.trim()?.takeIf { it.isNotEmpty() })
+        show(v, R.id.score, item.score?.let { if (item.maxScore != null) "Score: $it/${item.maxScore}" else "Score: $it" })
+
+        val done = if (item.totalSeconds > 0) (if (item.isBook) "Read " else "Played ") + Rules.duration(item.totalSeconds) else null
+        val left = item.leftSeconds?.let { "Left " + Rules.duration(it) }
+        show(v, R.id.time, listOfNotNull(done, left).joinToString("  \u00B7  ").takeIf { it.isNotEmpty() })
+
+        val progress = item.progress
+        if (progress != null) {
+            val p = progress.coerceIn(0.0, 1.0)
+            v.setProgressBar(R.id.progress, 1000, Math.round(p * 1000).toInt(), false)
+            v.setTextViewText(R.id.progress_pct, "${Math.round(p * 100)}%")
+            v.setViewVisibility(R.id.progress_row, View.VISIBLE)
+        } else {
+            v.setViewVisibility(R.id.progress_row, View.GONE)
+        }
+        return v
     }
 }
