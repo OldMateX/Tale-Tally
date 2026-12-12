@@ -50,8 +50,9 @@ object WidgetUpdater {
         val mgr = AppWidgetManager.getInstance(ctx)
         val books = mgr.getAppWidgetIds(ComponentName(ctx, FrontBookWidget::class.java))
         val games = mgr.getAppWidgetIds(ComponentName(ctx, FrontGameWidget::class.java))
+        // Read the sources once, by whichever kind comes first, so a game-only home screen still gets fresh data.
         if (books.isNotEmpty()) update(ctx, books, Item.KIND_BOOK, withImport)
-        if (games.isNotEmpty()) update(ctx, games, Item.KIND_GAME, false)
+        if (games.isNotEmpty()) update(ctx, games, Item.KIND_GAME, withImport && books.isEmpty())
     }
 
     fun update(ctx: Context, ids: IntArray, kind: String, withImport: Boolean) {
