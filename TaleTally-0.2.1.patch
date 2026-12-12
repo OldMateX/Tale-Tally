@@ -1,0 +1,44 @@
+From 1457129e18d42059e39b457de1bb8b9062cb2a99 Mon Sep 17 00:00:00 2001
+From: OldMateX <oldmatex@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 08:55:35 +1030
+Subject: [PATCH] 0.2.1: fix 'can't load widget' (a plain View is not allowed
+ in widget layouts)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPkHZTeDVosTkPFApPVRqB
+---
+ app/build.gradle.kts                     | 4 ++--
+ app/src/main/res/layout/widget_front.xml | 2 +-
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index fa4de26..406c73a 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -10,8 +10,8 @@ android {
+         applicationId = "io.github.oldmatex.taletally"
+         minSdk = 28
+         targetSdk = 36
+-        versionCode = 3
+-        versionName = "0.2.0"
++        versionCode = 4
++        versionName = "0.2.1"
+     }
+ 
+     compileOptions {
+diff --git a/app/src/main/res/layout/widget_front.xml b/app/src/main/res/layout/widget_front.xml
+index a3519e3..f9a3843 100644
+--- a/app/src/main/res/layout/widget_front.xml
++++ b/app/src/main/res/layout/widget_front.xml
+@@ -86,7 +86,7 @@
+             android:textColor="#000000"
+             android:textStyle="italic" />
+ 
+-        <View
++        <FrameLayout
+             android:layout_width="match_parent"
+             android:layout_height="0dp"
+             android:layout_weight="0.4" />
+-- 
+2.43.0
+

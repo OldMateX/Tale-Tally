@@ -1,0 +1,46 @@
+From 989144e3a60773c47425b7ac690675f3a801071f Mon Sep 17 00:00:00 2001
+From: OldMateX <oldmatex@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 12:19:32 +1030
+Subject: [PATCH] 0.2.2: refresh from the sources on Fabularium's session-ended
+ broadcast even with only a game widget
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPkHZTeDVosTkPFApPVRqB
+---
+ app/build.gradle.kts                                          | 4 ++--
+ .../io/github/oldmatex/taletally/widget/WidgetUpdater.kt      | 3 ++-
+ 2 files changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 406c73a..5afd518 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -10,8 +10,8 @@ android {
+         applicationId = "io.github.oldmatex.taletally"
+         minSdk = 28
+         targetSdk = 36
+-        versionCode = 4
+-        versionName = "0.2.1"
++        versionCode = 5
++        versionName = "0.2.2"
+     }
+ 
+     compileOptions {
+diff --git a/app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetUpdater.kt b/app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetUpdater.kt
+index 984254a..dd04abf 100644
+--- a/app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetUpdater.kt
++++ b/app/src/main/kotlin/io/github/oldmatex/taletally/widget/WidgetUpdater.kt
+@@ -50,8 +50,9 @@ object WidgetUpdater {
+         val mgr = AppWidgetManager.getInstance(ctx)
+         val books = mgr.getAppWidgetIds(ComponentName(ctx, FrontBookWidget::class.java))
+         val games = mgr.getAppWidgetIds(ComponentName(ctx, FrontGameWidget::class.java))
++        // Read the sources once, by whichever kind comes first, so a game-only home screen still gets fresh data.
+         if (books.isNotEmpty()) update(ctx, books, Item.KIND_BOOK, withImport)
+-        if (games.isNotEmpty()) update(ctx, games, Item.KIND_GAME, false)
++        if (games.isNotEmpty()) update(ctx, games, Item.KIND_GAME, withImport && books.isEmpty())
+     }
+ 
+     fun update(ctx: Context, ids: IntArray, kind: String, withImport: Boolean) {
+-- 
+2.43.0
+
