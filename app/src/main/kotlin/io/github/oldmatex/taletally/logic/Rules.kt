@@ -15,6 +15,20 @@ object Rules {
     }
 
     /**
+     * The rank/score line: (left, right). With a rank: the rank on the left and the score ("2/125") on the right.
+     * Without a rank: "Score: 2/125" on the left. Neither: nothing.
+     */
+    fun rankScore(rank: String?, score: Int?, maxScore: Int?): Pair<String?, String?> {
+        val r = rank?.trim()?.takeIf { it.isNotEmpty() }
+        val s = score?.let { if (maxScore != null) "$it/$maxScore" else "$it" }
+        return when {
+            r != null -> Pair(r, s)
+            s != null -> Pair("Score: $s", null)
+            else -> Pair(null, null)
+        }
+    }
+
+    /**
      * Progress of a game: score over maximum score when both are known, otherwise play time over the estimate
      * (kept just below 100%), otherwise unknown. No bar is better than a wrong bar.
      */

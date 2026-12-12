@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.util.TypedValue
 import android.view.View
 import android.app.PendingIntent
 import android.widget.RemoteViews
@@ -13,6 +14,8 @@ import io.github.oldmatex.taletally.R
 import io.github.oldmatex.taletally.cover.CoverProvider
 import io.github.oldmatex.taletally.data.Importer
 import io.github.oldmatex.taletally.data.Store
+import io.github.oldmatex.taletally.logic.Fit
+import io.github.oldmatex.taletally.logic.FitInput
 import io.github.oldmatex.taletally.logic.Item
 import io.github.oldmatex.taletally.logic.Rules
 
@@ -82,7 +85,7 @@ object WidgetUpdater {
             }
         }
         for (id in ids) {
-            val views = buildViews(ctx, item, message)
+            val views = buildViews(ctx, item, message, sizeDp(mgr, id))
             val open = Intent(ctx, LaunchActivity::class.java)
                 .putExtra(LaunchActivity.EXTRA_ID, item?.id)
                 .putExtra(LaunchActivity.EXTRA_KIND, kind)
@@ -102,8 +105,18 @@ object WidgetUpdater {
         }
     }
 
-    /** Ordinary views filled with text; the launcher sizes them, so there is no guessing the widget's size. */
-    private fun buildViews(ctx: Context, item: Item?, message: String?): RemoteViews {
+    /** The widget's size (dp) as the launcher reports it, the smaller of what it says; the provider's default when it says nothing. */
+    private fun sizeDp(mgr: AppWidgetManager, id: Int): Pair<Float, Float> {
+        val o = mgr.getAppWidgetOptions(id)
+        val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).takeIf { it > 0 } ?: 250
+        val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0).takeIf { it > 0 } ?: 180
+        return Pair(w.toFloat(), h.toFloat())
+    }
+
+    private fun size(views: RemoteViews, id: Int, sp: Float) = views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sp)
+
+    /** Ordinary views filled with text; the sizes are chosen here from the widget's size, the launcher lays them out. */
+    private fun buildViews(ctx: Context, item: Item?, message: String?, sizeDp: Pair<Float, Float>): RemoteViews {
         if (item == null) {
             val v = RemoteViews(ctx.packageName, R.layout.widget_message)
             val text = message ?: "Tale Tally"
@@ -113,6 +126,7 @@ object WidgetUpdater {
         }
         val v = RemoteViews(ctx.packageName, R.layout.widget_front)
         v.setContentDescription(R.id.widget_root, Rules.describe(item))
+        val density = ctx.resources.displayMetrics.density
 
         val cover = CoverProvider.get(ctx, item, COVER_W, COVER_H)
         if (cover != null) {
@@ -124,25 +138,50 @@ object WidgetUpdater {
             v.setViewVisibility(R.id.cover_missing, View.VISIBLE)
         }
 
-        v.setTextViewText(R.id.title, item.displayTitle)
-        show(v, R.id.headline, item.headlineText)
-        show(v, R.id.author, item.author?.trim()?.takeIf { it.isNotEmpty() })
-        show(v, R.id.rank, item.rank?.trim()?.takeIf { it.isNotEmpty() })
-        show(v, R.id.score, item.score?.let { if (item.maxScore != null) "Score: $it/${item.maxScore}" else "Score: $it" })
-
+        val headline = item.headlineText
+        val author = item.author?.trim()?.takeIf { it.isNotEmpty() }
+        val (rankText, scoreText) = Rules.rankScore(item.rank, item.score, item.maxScore)
         val done = if (item.totalSeconds > 0) (if (item.isBook) "Read " else "Played ") + Rules.duration(item.totalSeconds) else null
         val left = item.leftSeconds?.let { "Left " + Rules.duration(it) }
-        show(v, R.id.time, listOfNotNull(done, left).joinToString("  \u00B7  ").takeIf { it.isNotEmpty() })
-
+        val timeText = listOfNotNull(done, left).joinToString("  \u00B7  ").takeIf { it.isNotEmpty() }
         val progress = item.progress
+
+        val (colW, colH) = Fit.textColumn(sizeDp.first, sizeDp.second)
+        val plan = Fit.plan(
+            FitInput(item.displayTitle, headline, author, timeText, rankText != null, progress != null),
+            colW, colH, AndroidMeasurer(ctx),
+        )
+
+        v.setTextViewText(R.id.title, item.displayTitle)
+        size(v, R.id.title, plan.titleSp)
+        show(v, R.id.headline, if (plan.showHeadline) headline else null)
+        size(v, R.id.headline, plan.headlineSp)
+        show(v, R.id.author, author)
+        size(v, R.id.author, plan.authorSp)
+
+        show(v, R.id.time, if (plan.showTime) timeText else null)
+        size(v, R.id.time, plan.timeSp)
+
+        show(v, R.id.rank, rankText)
+        show(v, R.id.score, scoreText)
+        size(v, R.id.rank, plan.bodySp)
+        size(v, R.id.score, plan.bodySp)
+        v.setViewVisibility(R.id.rank_row, if (rankText != null) View.VISIBLE else View.GONE)
+        // 8dp between the time row and the rank/score line, only when the time row is shown.
+        val rankTop = if (plan.showTime) Fit.TIME_TO_NEXT_DP else 0f
+        v.setViewPadding(R.id.rank_row, 0, (rankTop * density).toInt(), 0, 0)
+
         if (progress != null) {
             val p = progress.coerceIn(0.0, 1.0)
             v.setProgressBar(R.id.progress, 1000, Math.round(p * 1000).toInt(), false)
             v.setTextViewText(R.id.progress_pct, "${Math.round(p * 100)}%")
+            size(v, R.id.progress_pct, plan.bodySp)
             v.setViewVisibility(R.id.progress_row, View.VISIBLE)
         } else {
             v.setViewVisibility(R.id.progress_row, View.GONE)
         }
+        // The gap above the whole bottom block: 12dp, or 6dp when space is tight.
+        v.setViewPadding(R.id.bottom_group, 0, (plan.bottomGapDp * density).toInt(), 0, 0)
         return v
     }
 }
