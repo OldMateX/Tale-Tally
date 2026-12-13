@@ -85,7 +85,7 @@ object WidgetUpdater {
             }
         }
         for (id in ids) {
-            val views = buildViews(ctx, item, message, sizeDp(mgr, id))
+            val views = buildViews(ctx, item, message, sizeDp(ctx, mgr, id))
             val open = Intent(ctx, LaunchActivity::class.java)
                 .putExtra(LaunchActivity.EXTRA_ID, item?.id)
                 .putExtra(LaunchActivity.EXTRA_KIND, kind)
@@ -105,11 +105,21 @@ object WidgetUpdater {
         }
     }
 
-    /** The widget's size (dp) as the launcher reports it, the smaller of what it says; the provider's default when it says nothing. */
-    private fun sizeDp(mgr: AppWidgetManager, id: Int): Pair<Float, Float> {
+    /**
+     * The widget's size (dp) in the orientation the screen is in now. Launchers report two sizes: MIN_WIDTH x MAX_HEIGHT
+     * is the widget in portrait, MAX_WIDTH x MIN_HEIGHT in landscape. Taking the smaller of both (as before) made the
+     * widget look much shorter than it is, so text was shrunk and the time row dropped while the widget had plenty of
+     * room. Falls back to whatever the launcher gives, then to the provider's default size.
+     */
+    private fun sizeDp(ctx: Context, mgr: AppWidgetManager, id: Int): Pair<Float, Float> {
         val o = mgr.getAppWidgetOptions(id)
-        val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).takeIf { it > 0 } ?: 250
-        val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0).takeIf { it > 0 } ?: 180
+        val minW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val maxW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+        val minH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        val maxH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        val portrait = ctx.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        val w = (if (portrait) minW else maxW).takeIf { it > 0 } ?: maxOf(minW, maxW).takeIf { it > 0 } ?: 250
+        val h = (if (portrait) maxH else minH).takeIf { it > 0 } ?: maxOf(minH, maxH).takeIf { it > 0 } ?: 180
         return Pair(w.toFloat(), h.toFloat())
     }
 
