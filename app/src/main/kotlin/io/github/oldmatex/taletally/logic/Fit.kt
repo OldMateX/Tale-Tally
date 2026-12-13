@@ -13,7 +13,8 @@ data class FitInput(
     val title: String,
     val headline: String?,
     val author: String?,
-    val timeText: String?,
+    val timeRead: String?,
+    val timeLeft: String?,
     val hasRankScore: Boolean,
     val hasProgress: Boolean,
 )
@@ -25,7 +26,9 @@ data class FitPlan(
     val headlineSp: Float,
     val authorSp: Float,
     val bodySp: Float,
-    val timeSp: Float,
+    val timeValueSp: Float,
+    val timeLabelSp: Float,
+    val shortLabels: Boolean,
     val showHeadline: Boolean,
     val showTime: Boolean,
     val bottomGapDp: Float,
@@ -43,7 +46,9 @@ object Fit {
     const val HEADLINE_LESS_SP = 8f
     const val AUTHOR_SP = 24f
     const val BODY_SP = 16f
-    const val TIME_SP = 13f
+    const val TIME_LABEL_SP = 13f
+    const val TIME_VALUE_MIN_SP = 11f
+    const val TIME_VALUE_TO_LABEL_DP = 4f
     const val MIN_K = 0.6f
 
     const val TITLE_TO_HEADLINE_DP = 4f
@@ -86,7 +91,15 @@ object Fit {
         val headlineSp = (titleSp - Math.round(HEADLINE_LESS_SP * k)).coerceAtLeast(8f)
         val authorSp = sp(AUTHOR_SP, k)
         val bodySp = sp(BODY_SP, k)
-        val timeSp = sp(TIME_SP, k)
+        val labelSp = sp(TIME_LABEL_SP, k)
+
+        // Time row: two equal columns. Values keep the body size unless one would not fit in its half; labels
+        // become "Read" and "Left" when "Time read" or "Time left" would not fit.
+        val half = colW / 2f
+        var valueSp = bodySp
+        while (valueSp > TIME_VALUE_MIN_SP && listOfNotNull(c.timeRead, c.timeLeft).any { m.measure(it, valueSp, false, false, half, 2).lines > 1 }) valueSp -= 1f
+        val shortLabels = m.measure("Time read", labelSp, false, false, half, 2).lines > 1 ||
+            m.measure("Time left", labelSp, false, false, half, 2).lines > 1
 
         var top = m.measure(c.title, titleSp, true, false, colW, 2).heightDp
         val headline = if (withHeadline) c.headline else null
@@ -103,11 +116,12 @@ object Fit {
         val fits = required <= colH
 
         var showTime = false
-        if (fits && c.timeText != null) {
-            val timeLine = m.measure("Ag", timeSp, false, false, colW, 1).heightDp
-            val extra = timeLine + (if (bottom > 0f) TIME_TO_NEXT_DP else gap)
+        if (fits && c.timeRead != null) {
+            val timeH = m.measure("Ag", valueSp, false, false, colW, 1).heightDp + TIME_VALUE_TO_LABEL_DP +
+                m.measure("Ag", labelSp, false, false, colW, 1).heightDp
+            val extra = timeH + (if (bottom > 0f) TIME_TO_NEXT_DP else gap)
             showTime = required + extra <= colH
         }
-        return FitPlan(k, titleSp, headlineSp, authorSp, bodySp, timeSp, withHeadline && c.headline != null, showTime, gap, fits)
+        return FitPlan(k, titleSp, headlineSp, authorSp, bodySp, valueSp, labelSp, shortLabels, withHeadline && c.headline != null, showTime, gap, fits)
     }
 }

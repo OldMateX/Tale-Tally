@@ -56,6 +56,49 @@ object Rules {
         return if (left > 0) left else null
     }
 
+    private const val MIN_SECONDS_FOR_LEFT = 30 * 60L
+
+    /** A time left, rounded for display: under 60 minutes to the nearest 10 (never below 10), otherwise the nearest 30. */
+    fun aboutText(seconds: Long): String {
+        val minutes = seconds / 60.0
+        val rounded = if (minutes < 60) maxOf(10L, Math.round(minutes / 10.0) * 10L) else Math.round(minutes / 30.0) * 30L
+        return "About " + duration(rounded * 60)
+    }
+
+    private fun paceLeft(readSeconds: Long, percent: Int): Long = readSeconds * (100 - percent) / percent
+
+    /**
+     * Time left for a book from its whole-number percent and the time read: "Finished", "Calculating" while there is
+     * too little to go on, otherwise "About 3h 30m". Nothing when the percent is unknown.
+     */
+    fun bookTimeLeft(percent: Int?, readSeconds: Long): String? {
+        if (percent == null) return null
+        if (percent >= 100) return "Finished"
+        if (percent < 5 || readSeconds < MIN_SECONDS_FOR_LEFT) return "Calculating"
+        return aboutText(paceLeft(readSeconds, percent))
+    }
+
+    /**
+     * Time left for a game, first rule that works: by score (at 5% or more and 30 minutes or more played, "Finished" at
+     * 100%), then by the estimated length when play time is below it, otherwise nothing. Never "Calculating".
+     */
+    fun gameTimeLeft(score: Int?, maxScore: Int?, playSeconds: Long, estimatedMinutes: Int?): String? {
+        if (score != null && maxScore != null && maxScore > 0) {
+            val percent = (score.toLong() * 100 / maxScore).toInt().coerceIn(0, 100)
+            if (percent >= 100) return "Finished"
+            if (percent >= 5 && playSeconds >= MIN_SECONDS_FOR_LEFT) return aboutText(paceLeft(playSeconds, percent))
+        }
+        if (estimatedMinutes != null && estimatedMinutes > 0 && playSeconds < estimatedMinutes * 60L) {
+            return aboutText(estimatedMinutes * 60L - playSeconds)
+        }
+        return null
+    }
+
+    /** The time left shown on the widget for this item. */
+    fun timeLeft(item: Item): String? =
+        if (item.isBook) bookTimeLeft(item.progress?.let { Math.round(it * 100).toInt() }, item.totalSeconds)
+        else gameTimeLeft(item.score, item.maxScore, item.totalSeconds, item.estimatedMinutes)
+
     /** "3h 12m", "5m" or "<1m". */
     fun duration(seconds: Long): String {
         if (seconds < 60) return "<1m"
@@ -119,7 +162,7 @@ object Rules {
         if (item.totalSeconds > 0) {
             parts.add(spokenDuration(item.totalSeconds) + if (item.isBook) " read" else " played")
         }
-        item.leftSeconds?.let { parts.add(spokenDuration(it) + " left") }
+        timeLeft(item)?.let { parts.add("time left: $it") }
         return parts.joinToString(", ")
     }
 

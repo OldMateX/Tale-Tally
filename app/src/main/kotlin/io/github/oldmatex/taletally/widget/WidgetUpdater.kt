@@ -141,14 +141,13 @@ object WidgetUpdater {
         val headline = item.headlineText
         val author = item.author?.trim()?.takeIf { it.isNotEmpty() }
         val (rankText, scoreText) = Rules.rankScore(item.rank, item.score, item.maxScore)
-        val done = if (item.totalSeconds > 0) (if (item.isBook) "Read " else "Played ") + Rules.duration(item.totalSeconds) else null
-        val left = item.leftSeconds?.let { "Left " + Rules.duration(it) }
-        val timeText = listOfNotNull(done, left).joinToString("  \u00B7  ").takeIf { it.isNotEmpty() }
+        val timeRead = if (item.totalSeconds > 0) Rules.duration(item.totalSeconds) else null
+        val timeLeft = if (timeRead != null) Rules.timeLeft(item) else null
         val progress = item.progress
 
         val (colW, colH) = Fit.textColumn(sizeDp.first, sizeDp.second)
         val plan = Fit.plan(
-            FitInput(item.displayTitle, headline, author, timeText, rankText != null, progress != null),
+            FitInput(item.displayTitle, headline, author, timeRead, timeLeft, rankText != null, progress != null),
             colW, colH, AndroidMeasurer(ctx),
         )
 
@@ -159,16 +158,26 @@ object WidgetUpdater {
         show(v, R.id.author, author)
         size(v, R.id.author, plan.authorSp)
 
-        show(v, R.id.time, if (plan.showTime) timeText else null)
-        size(v, R.id.time, plan.timeSp)
+        // Time row: read on the left, left on the right (only the left column when there is no time left).
+        val showTime = plan.showTime && timeRead != null
+        v.setViewVisibility(R.id.time_row, if (showTime) View.VISIBLE else View.GONE)
+        if (showTime) {
+            v.setTextViewText(R.id.time_read_value, timeRead)
+            v.setTextViewText(R.id.time_read_label, if (plan.shortLabels) "Read" else "Time read")
+            show(v, R.id.time_left_value, timeLeft)
+            show(v, R.id.time_left_label, if (timeLeft != null) (if (plan.shortLabels) "Left" else "Time left") else null)
+            v.setViewVisibility(R.id.time_left_col, if (timeLeft != null) View.VISIBLE else View.GONE)
+            for (id in intArrayOf(R.id.time_read_value, R.id.time_left_value)) size(v, id, plan.timeValueSp)
+            for (id in intArrayOf(R.id.time_read_label, R.id.time_left_label)) size(v, id, plan.timeLabelSp)
+        }
 
         show(v, R.id.rank, rankText)
         show(v, R.id.score, scoreText)
         size(v, R.id.rank, plan.bodySp)
         size(v, R.id.score, plan.bodySp)
         v.setViewVisibility(R.id.rank_row, if (rankText != null) View.VISIBLE else View.GONE)
-        // 8dp between the time row and the rank/score line, only when the time row is shown.
-        val rankTop = if (plan.showTime) Fit.TIME_TO_NEXT_DP else 0f
+        // 8dp between the time row and whatever comes next, only when the time row is shown.
+        val rankTop = if (showTime) Fit.TIME_TO_NEXT_DP else 0f
         v.setViewPadding(R.id.rank_row, 0, (rankTop * density).toInt(), 0, 0)
 
         if (progress != null) {
@@ -177,6 +186,8 @@ object WidgetUpdater {
             v.setTextViewText(R.id.progress_pct, "${Math.round(p * 100)}%")
             size(v, R.id.progress_pct, plan.bodySp)
             v.setViewVisibility(R.id.progress_row, View.VISIBLE)
+            val progressTop = if (rankText != null) Fit.ROW_GAP_DP else if (showTime) Fit.TIME_TO_NEXT_DP else 0f
+            v.setViewPadding(R.id.progress_row, 0, (progressTop * density).toInt(), 0, 0)
         } else {
             v.setViewVisibility(R.id.progress_row, View.GONE)
         }
