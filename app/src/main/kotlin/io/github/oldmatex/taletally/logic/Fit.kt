@@ -55,7 +55,7 @@ object Fit {
     const val AUTHOR_SP = 24f
     const val BODY_SP = 16f
     const val TIME_VALUE_SP = 16f
-    const val TIME_LABEL_SP = 12f
+    const val TIME_LABEL_SP = 16f
     const val TIME_VALUE_MIN_SP = 11f
     const val MIN_SP = 8f
     const val MIN_K = 0.6f
@@ -66,7 +66,7 @@ object Fit {
     const val BOTTOM_GAP_TIGHT_DP = 6f
     const val TIME_TO_NEXT_DP = 8f
     const val TIME_VALUE_TO_LABEL_DP = 4f
-    const val ROW_GAP_DP = 4f
+    const val ROW_GAP_DP = 8f
     const val BAR_DP = 12f
 
     /** Width and height (dp) of the text column for a widget of the given size (dp). Matches widget_front.xml. */
