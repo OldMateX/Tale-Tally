@@ -77,6 +77,19 @@ object Fit {
 
     fun plan(c: FitInput, colW: Float, colH: Float, m: TextMeasurer): FitPlan {
         val steps = 9 // 1.00, 0.95 ... 0.60
+        // First choice: keep the time row and shrink everything else's size until it fits (time read / left matter most).
+        if (c.timeRead != null) {
+            for (i in 0 until steps) {
+                val k = 1f - 0.05f * i
+                for (gap in listOf(BOTTOM_GAP_DP, BOTTOM_GAP_TIGHT_DP)) {
+                    build(c, colW, colH, m, k, gap, c.headline != null, 2, mustShowTime = true)?.let { return it }
+                }
+            }
+            // Still no room at the smallest size: give up the headline's second line, then the headline, before the times.
+            if (c.headline != null) build(c, colW, colH, m, MIN_K, BOTTOM_GAP_TIGHT_DP, true, 1, mustShowTime = true)?.let { return it }
+            build(c, colW, colH, m, MIN_K, BOTTOM_GAP_TIGHT_DP, false, 1, mustShowTime = true)?.let { return it }
+        }
+        // Times cannot fit at all: the old order, times only when there is room left over.
         for (i in 0 until steps) {
             val k = 1f - 0.05f * i
             for (gap in listOf(BOTTOM_GAP_DP, BOTTOM_GAP_TIGHT_DP)) {
@@ -93,7 +106,7 @@ object Fit {
 
     private fun build(
         c: FitInput, colW: Float, colH: Float, m: TextMeasurer, k: Float, gap: Float,
-        withHeadline: Boolean, headlineLines: Int, force: Boolean = false,
+        withHeadline: Boolean, headlineLines: Int, force: Boolean = false, mustShowTime: Boolean = false,
     ): FitPlan? {
         val big = sp(TITLE_SP, k)
         val titleSp = if (m.measure(c.title, big, true, false, colW, 2).lines > 1) sp(TITLE_TWO_LINES_SP, k) else big
@@ -121,14 +134,22 @@ object Fit {
         if (c.hasProgress) bottom += (if (c.hasRankScore) ROW_GAP_DP else 0f) + maxOf(BAR_DP, bodyLine)
 
         val required = top + (if (bottom > 0f) gap else 0f) + bottom
+        val timeH = if (c.timeRead != null) {
+            m.measure("Ag", valueSp, false, false, colW, 1).heightDp + TIME_VALUE_TO_LABEL_DP +
+                m.measure("Ag", labelSp, false, false, colW, 1).heightDp
+        } else 0f
+        // Space the time row needs: its own height plus the gap that separates it from what follows (or from the top block).
+        val timeNeed = timeH + (if (bottom > 0f) TIME_TO_NEXT_DP else gap)
+
+        if (mustShowTime) {
+            if (c.timeRead == null || required + timeNeed > colH) return null
+            return FitPlan(k, titleSp, headlineSp, authorSp, bodySp, valueSp, labelSp, shortLabels,
+                withHeadline && c.headline != null, headlineLines, true, gap, true)
+        }
         if (required > colH && !force) return null
 
         var showTime = false
-        if (required <= colH && c.timeRead != null) {
-            val timeH = m.measure("Ag", valueSp, false, false, colW, 1).heightDp + TIME_VALUE_TO_LABEL_DP +
-                m.measure("Ag", labelSp, false, false, colW, 1).heightDp
-            showTime = required + timeH + (if (bottom > 0f) TIME_TO_NEXT_DP else gap) <= colH
-        }
+        if (required <= colH && c.timeRead != null) showTime = required + timeNeed <= colH
         return FitPlan(k, titleSp, headlineSp, authorSp, bodySp, valueSp, labelSp, shortLabels,
             withHeadline && c.headline != null, headlineLines, showTime, gap, required <= colH)
     }
