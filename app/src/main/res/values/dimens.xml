@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!--
+      ── Outer padding ─────────────────────────────────────────────────────────
+      Gap between the widget's edge and all its content (cover + text).
+      Applies to all four sides of the widget.
+      Fit.kt: mirrored as the "30f" and "20f" in textColumn() —
+        horizontal: 10dp (left) + 10dp (right) + 10dp (cover→text margin) = 30dp
+        vertical:   10dp (top) + 10dp (bottom) = 20dp
+    -->
+    <dimen name="widget_padding">4dp</dimen>
+
+    <!--
+      ── Cover ↔ Text gap ──────────────────────────────────────────────────────
+      Horizontal gap between the cover image and the text column.
+      Set as layout_marginStart on the text column LinearLayout.
+      Fit.kt: included in the 30f horizontal total in textColumn().
+    -->
+    <dimen name="cover_text_gap">12dp</dimen>
+
+    <!--
+      ── Title → Headline gap ──────────────────────────────────────────────────
+      Vertical space between the title and the headline.
+      0dp = lines sit directly on top of each other (only the font's own
+      line spacing remains).
+      Fit.kt: TITLE_TO_HEADLINE_DP
+    -->
+    <dimen name="title_to_headline">0dp</dimen>
+
+    <!--
+      ── Headline → Author gap ─────────────────────────────────────────────────
+      Vertical space between the headline and the author.
+      0dp = same as above.
+      Fit.kt: TO_AUTHOR_DP
+    -->
+    <dimen name="headline_to_author">0dp</dimen>
+
+    <!--
+      ── Time value → Time label gap ───────────────────────────────────────────
+      Vertical space between "3h 20m" and "Time read" (and "1h 05m" and "Time left").
+      Kept at 2dp so the value and its label don't feel cramped, even though
+      the top block is tighter.
+      Fit.kt: TIME_VALUE_TO_LABEL_DP
+    -->
+    <dimen name="time_value_to_label">0dp</dimen>
+
+    <!--
+      ── Time row → Rank row gap ───────────────────────────────────────────────
+      Vertical space between the time row and the rank/score row.
+      Set as the fixed height of the time_to_next_gap LinearLayout.
+      Fit.kt: TIME_TO_NEXT_DP
+    -->
+    <dimen name="time_to_next">4dp</dimen>
+
+    <!--
+      ── Rank row → Progress bar gap ───────────────────────────────────────────
+      Vertical space between the rank/score row and the progress bar.
+      Set as the fixed height of the row_gap LinearLayout.
+      Fit.kt: ROW_GAP_DP
+    -->
+    <dimen name="row_gap">4dp</dimen>
+
+    <!--
+      ── Progress bar height ───────────────────────────────────────────────────
+      Height of the horizontal progress bar.
+      Set on the ProgressBar's layout_height, maxHeight, and minHeight.
+      Fit.kt: BAR_DP
+    -->
+    <dimen name="bar_height">8dp</dimen>
+
+</resources>   
