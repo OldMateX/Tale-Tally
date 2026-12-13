@@ -192,16 +192,6 @@
                     android:maxHeight="12dp"
                     android:minHeight="12dp"
                     android:progressDrawable="@drawable/tt_progress" />
-
-                <TextView
-                    android:id="@+id/progress_pct"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:gravity="end"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:textColor="#000000" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

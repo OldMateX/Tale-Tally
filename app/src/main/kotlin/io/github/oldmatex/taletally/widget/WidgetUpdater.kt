@@ -155,6 +155,7 @@ object WidgetUpdater {
         size(v, R.id.title, plan.titleSp)
         show(v, R.id.headline, if (plan.showHeadline) headline else null)
         size(v, R.id.headline, plan.headlineSp)
+        v.setInt(R.id.headline, "setMaxLines", plan.headlineLines)
         show(v, R.id.author, author)
         size(v, R.id.author, plan.authorSp)
 
@@ -183,8 +184,6 @@ object WidgetUpdater {
         if (progress != null) {
             val p = progress.coerceIn(0.0, 1.0)
             v.setProgressBar(R.id.progress, 1000, Math.round(p * 1000).toInt(), false)
-            v.setTextViewText(R.id.progress_pct, "${Math.round(p * 100)}%")
-            size(v, R.id.progress_pct, plan.bodySp)
             v.setViewVisibility(R.id.progress_row, View.VISIBLE)
             val progressTop = if (rankText != null) Fit.ROW_GAP_DP else if (showTime) Fit.TIME_TO_NEXT_DP else 0f
             v.setViewPadding(R.id.progress_row, 0, (progressTop * density).toInt(), 0, 0)
