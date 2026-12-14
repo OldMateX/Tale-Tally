@@ -55,7 +55,7 @@ data class FitInput(
 /**
  * The output of the fitting algorithm: the chosen font sizes and which rows to show.
  *
- * @property k              The scale factor actually used (1.0 = full size, 0.6 = smallest).
+ * @property k              The scale factor actually used (1.0 = full size, MIN_K = smallest).
  * @property titleSp        Final title font size in sp.
  * @property headlineSp     Final headline font size in sp.
  * @property authorSp       Final author font size in sp.
@@ -67,6 +67,8 @@ data class FitInput(
  * @property headlineLines  Max lines allowed for the headline (2 = normal, 1 = truncated with "…").
  * @property showTime       Whether the time row (read + left) is visible.
  * @property bottomGapDp    Gap (dp) between the top text block and the bottom block.
+ * @property showRankScore  Whether the rank/score row is visible (it is dropped only when the time row,
+ *                          the headline and everything else have already gone and it still does not fit).
  * @property fits           False only when even the last-resort (forced) layout overflows —
  *                          the widget will clip.
  */
@@ -84,6 +86,7 @@ data class FitPlan(
     val showTime: Boolean,
     val bottomGapDp: Float,
     val fits: Boolean,
+    val showRankScore: Boolean = true,
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -93,31 +96,28 @@ data class FitPlan(
 /**
  * Chooses text sizes and which rows to show so the content fits a widget of a given size.
  *
- * ## Strategy (in priority order)
+ * ## What drops, in order, when the widget is too small
  *
- * 1. **Time is king.** If a time value exists, the algorithm first tries to keep the time row
- *    visible while shrinking the global scale factor `k` from 1.0 → 0.6. It also tries a tighter
- *    bottom gap (6 dp instead of 12 dp) at each step.
+ * Everything starts at full size (k = 1.0) with every row showing. As the widget gets smaller:
  *
- * 2. **Sacrifice the headline before the time.** If even k = 0.6 can't fit everything with time
- *    visible, the headline's second line is dropped (first line ends with "…"), then the headline
- *    is removed entirely — still before giving up the time row.
+ *  1. Everything shrinks together: `k` goes from 1.0 down to MIN_K (the time row stays visible).
+ *  2. The headline's second line goes (the first line ends with "…").
+ *  3. The whole headline goes (for a book the headline is the "Series: No." line).
+ *  4. The time rows (time read / time left) go. Sizes are then worked out again from k = 1.0, because
+ *     the freed height lets the rest grow back.
+ *  5. The rank/score row goes (games only; a book has none, so this step is skipped).
+ *  6. The progress bar is the last thing standing. If even it does not fit, the layout is forced and clips.
  *
- * 3. **Time becomes optional.** Only if the time row truly cannot fit at any size does the
- *    algorithm fall back to the "old order": shrink k, and show time only if there is leftover
- *    height after everything else.
- *
- * 4. **Last resort.** At k = 0.6 with no headline, if it still doesn't fit, the layout is
- *    forced (`fits = false`) and the widget will clip.
+ * The title and the author are never dropped. The progress bar is never dropped.
  *
  * ## Font sizes at k = 1.0
  *
  * | Row           | Size          | Notes |
  * |---------------|---------------|-------|
- * | Title         | 40 sp         | Drops to 32 sp if it wraps to 2 lines (both lines shrink together) |
+ * | Title         | 32 sp         | Drops to 28 sp if it wraps to 2 lines (both lines shrink together) |
  * | Headline      | title − 8 sp  | Always smaller than the title |
- * | Author        | 24 sp         | Italic |
- * | Rank / Score  | 20 sp         | |
+ * | Author        | 20 sp         | Italic |
+ * | Rank / Score  | 16 sp         | |
  * | Time value    | 16 sp         | Single full-width line (like rank/score) |
  * | Time label    | 12 sp         | Becomes "Read"/"Left" if "Time read / Time left" doesn't fit in full width |
  *
@@ -138,7 +138,8 @@ object Fit {
     const val MIN_SP = 8f               // Global floor for any font size
 
     // ── Minimum scale factor ────────────────────────────────────────────────
-    const val MIN_K = 0.6f              // Smallest allowed value of k (60% of base sizes)
+    const val MIN_K = 0.3f              // Smallest allowed value of k (30% of base sizes). Lower = text may get smaller.
+    const val K_STEP = 0.05f            // How much k drops each time it is tried (1.00, 0.95, 0.90, ... down to MIN_K)
 
     // ── Vertical spacing (dp) ───────────────────────────────────────────────
     const val TITLE_TO_HEADLINE_DP = 4f    // Gap between title and headline
@@ -148,7 +149,20 @@ object Fit {
     const val TIME_TO_NEXT_DP = 8f         // Gap between time row and the block below it
     const val TIME_VALUE_TO_LABEL_DP = 4f  // Gap between time value and its label
     const val ROW_GAP_DP = 4f              // Gap between rank/score row and progress bar
-    const val BAR_DP = 8f                 // Height of the progress bar
+    const val BAR_DP = 6f                  // Height of the progress bar (keep equal to widget_front.xml)
+
+    // ── More settings (added in 0.3.3) ───────────────────────────────────────
+    // A title that needs THREE lines drops a further 4sp: all three lines use this one size.
+    const val TITLE_THREE_LINES_SP = TITLE_TWO_LINES_SP - 4f
+    // Where k starts. 1.0 = the base sizes above are used when the widget has room.
+    // Lower it (e.g. 0.8) to make ALL text smaller everywhere, whatever the widget size.
+    const val MAX_K = 1.0f
+
+    // ── Added in 0.3.4: the progress line now sits directly under the author ──
+    // Gap between the author and the progress line.
+    const val AUTHOR_TO_BAR_DP = 6f
+    // BAR_DP above is now 6 (the line's height). It must match android:layout_height of the bar in widget_front.xml.
+    // ROW_GAP_DP above is no longer used (the bar is not next to the rank/score row any more).
 
     // ── Public helpers ──────────────────────────────────────────────────────
 
@@ -187,50 +201,49 @@ object Fit {
      *         meaning the content will be clipped).
      */
     fun plan(c: FitInput, colW: Float, colH: Float, m: TextMeasurer): FitPlan {
-        val steps = 9 // k values: 1.00, 0.95, 0.90, 0.85, 0.80, 0.75, 0.70, 0.65, 0.60
+        val steps = Math.round((MAX_K - MIN_K) / K_STEP) + 1 // number of k values to try, from MAX_K down to MIN_K
+        val hasHeadline = c.headline != null
+        val hasTime = c.timeRead != null
 
-        // ── Phase 1: Time must be visible ─────────────────────────────────────
-        // When a time value exists, we prioritise keeping it on screen.
+        // ── Steps 1-3: keep the time row; shrink k, then lose the headline ────
+        // If there is no time to show, the same steps run with the time row simply absent.
         // Try each scale factor, and at each factor try both the normal and tight bottom gap.
-        if (c.timeRead != null) {
+        for (i in 0 until steps) {
+            val k = (MAX_K - K_STEP * i).coerceAtLeast(MIN_K)  // 1.00, 0.95, … down to MIN_K
+            for (gap in listOf(BOTTOM_GAP_DP, BOTTOM_GAP_TIGHT_DP)) {
+                build(c, colW, colH, m, k, gap, hasHeadline, 2, mustShowTime = hasTime)?.let { return it }
+            }
+        }
+        // Still no room at k = MIN_K: the headline's second line goes first (first line ends with "…").
+        if (hasHeadline)
+            build(c, colW, colH, m, MIN_K, BOTTOM_GAP_TIGHT_DP, true, 1, mustShowTime = hasTime)?.let { return it }
+        // Then the whole headline goes.
+        build(c, colW, colH, m, MIN_K, BOTTOM_GAP_TIGHT_DP, false, 1, mustShowTime = hasTime)?.let { return it }
+
+        // ── Step 4: the time rows go (headline already gone) ─────────────────
+        // Sizes are searched again from k = 1.0 because the freed height lets everything grow back.
+        // The time row is only shown if there happens to be room left over.
+        for (i in 0 until steps) {
+            val k = (MAX_K - K_STEP * i).coerceAtLeast(MIN_K)
+            for (gap in listOf(BOTTOM_GAP_DP, BOTTOM_GAP_TIGHT_DP)) {
+                build(c, colW, colH, m, k, gap, false, 1)?.let { return it }
+            }
+        }
+
+        // ── Step 5: the rank/score row goes (games only) ─────────────────────
+        if (c.hasRankScore) {
             for (i in 0 until steps) {
-                val k = 1f - 0.05f * i  // 1.00, 0.95, …, 0.60
+                val k = (MAX_K - K_STEP * i).coerceAtLeast(MIN_K)
                 for (gap in listOf(BOTTOM_GAP_DP, BOTTOM_GAP_TIGHT_DP)) {
-                    // Attempt a layout at this (k, gap) with headline at 2 lines, time mandatory.
-                    build(c, colW, colH, m, k, gap, c.headline != null, 2, mustShowTime = true)
-                        ?.let { return it }
+                    build(c, colW, colH, m, k, gap, false, 1, withRankScore = false)?.let { return it }
                 }
             }
-
-            // Still no room at k = 0.6: sacrifice the headline before the time.
-            // First try 1-line headline (first line ends with "…"):
-            if (c.headline != null)
-                build(c, colW, colH, m, MIN_K, BOTTOM_GAP_TIGHT_DP, true, 1, mustShowTime = true)
-                    ?.let { return it }
-            // Then drop the headline entirely:
-            build(c, colW, colH, m, MIN_K, BOTTOM_GAP_TIGHT_DP, false, 1, mustShowTime = true)
-                ?.let { return it }
         }
 
-        // ── Phase 2: Time is optional (shown only if there's leftover room) ──
-        // This is the "old order" — used when timeRead is null or Phase 1 exhausted all options.
-        for (i in 0 until steps) {
-            val k = 1f - 0.05f * i
-            for (gap in listOf(BOTTOM_GAP_DP, BOTTOM_GAP_TIGHT_DP)) {
-                build(c, colW, colH, m, k, gap, c.headline != null, 2)?.let { return it }
-            }
-        }
-
-        // ── Phase 3: Last resort at minimum size ─────────────────────────────
-        // Drop the headline's second line, then the headline itself.
-        val gap = BOTTOM_GAP_TIGHT_DP
-        if (c.headline != null)
-            build(c, colW, colH, m, MIN_K, gap, true, 1)?.let { return it }
-        build(c, colW, colH, m, MIN_K, gap, false, 1)?.let { return it }
-
-        // ── Phase 4: Force display (will clip) ───────────────────────────────
-        // Nothing fits; show at the smallest size and let the widget clip the overflow.
-        return build(c, colW, colH, m, MIN_K, gap, false, 1, force = true)!!
+        // ── Step 6: force display (will clip) ────────────────────────────────
+        // Only title, author and the progress bar are left and they still do not fit:
+        // show them at the smallest size and let the widget clip the overflow.
+        return build(c, colW, colH, m, MIN_K, BOTTOM_GAP_TIGHT_DP, false, 1, force = true, withRankScore = false)!!
     }
 
     // ── Core layout attempt ─────────────────────────────────────────────────
@@ -248,12 +261,14 @@ object Fit {
      * @param headlineLines  Max lines for the headline (2 = full, 1 = truncated).
      * @param force          If true, return a plan even if it overflows (sets `fits = false`).
      * @param mustShowTime   If true, return null (failure) unless the time row fits.
+     * @param withRankScore  Whether to include the rank/score row (false = it has been dropped).
      *
      * @return A [FitPlan] if the layout is valid, or null if it doesn't fit.
      */
     private fun build(
         c: FitInput, colW: Float, colH: Float, m: TextMeasurer, k: Float, gap: Float,
         withHeadline: Boolean, headlineLines: Int, force: Boolean = false, mustShowTime: Boolean = false,
+        withRankScore: Boolean = true,
     ): FitPlan? {
 
         // ── Compute font sizes ──────────────────────────────────────────────
@@ -261,8 +276,14 @@ object Fit {
         // Title: start at the large size; if it wraps to 2 lines, drop the whole title
         // (both lines) to the smaller two-line size.
         val big = sp(TITLE_SP, k)
-        val titleSp = if (m.measure(c.title, big, bold = true, italic = false, colW, 2).lines > 1)
-            sp(TITLE_TWO_LINES_SP, k) else big
+        // Three tiers, and the whole title always uses ONE size (never a different size per line):
+        //   fits on 1 line            -> TITLE_SP
+        //   needs 2 lines             -> TITLE_TWO_LINES_SP
+        //   still needs 3 at that size -> TITLE_THREE_LINES_SP (a further 4sp smaller), up to 3 lines
+        val titleSp = if (m.measure(c.title, big, bold = true, italic = false, colW, 3).lines <= 1) big else {
+            val two = sp(TITLE_TWO_LINES_SP, k)
+            if (m.measure(c.title, two, bold = true, italic = false, colW, 3).lines <= 2) two else sp(TITLE_THREE_LINES_SP, k)
+        }
 
         // Headline: always 8 sp (scaled) below the final title size, floored at MIN_SP.
         val headlineSp = (titleSp - Math.round(HEADLINE_LESS_SP * k).toFloat()).coerceAtLeast(MIN_SP)
@@ -280,19 +301,28 @@ object Fit {
         val valueSp = sp(TIME_VALUE_SP, k)
         val shortLabels = m.measure("Time read / Time left", labelSp, false, false, colW, 1).lines > 1
 
+        // Do the two time values fit side by side on ONE line at their set size? (The gap text stands in for the
+        // space between them.) If not, this k is too big: the plan fails here and a smaller k is tried, so the
+        // times are never squeezed or cut off on their own — they only get smaller when everything does.
+        val gapText = "    "
+        val valuesFit = c.timeRead == null || c.timeLeft == null ||
+            m.measure(c.timeRead + gapText + c.timeLeft, valueSp, false, false, colW, 2).lines <= 1
+
         // ── Compute total height of the TOP block (title + headline + author) ─
-        var top = m.measure(c.title, titleSp, bold = true, italic = false, colW, 2).heightDp
+        var top = m.measure(c.title, titleSp, bold = true, italic = false, colW, 3).heightDp
         if (withHeadline && c.headline != null)
             top += TITLE_TO_HEADLINE_DP + m.measure(c.headline, headlineSp, false, false, colW, headlineLines).heightDp
         if (c.author != null)
             top += TO_AUTHOR_DP + m.measure(c.author, authorSp, false, italic = true, colW, 1).heightDp
 
-        // ── Compute total height of the BOTTOM block (rank/score + progress bar) ─
+        // The progress line sits directly under the author, so it is part of the TOP block.
+        if (c.hasProgress) top += AUTHOR_TO_BAR_DP + BAR_DP
+
+        // ── Compute total height of the BOTTOM block (rank/score only; the bar is in the top block) ─
         // "Ag" is a proxy string whose line height matches the font (avoids measuring real content).
         val bodyLine = m.measure("Ag", bodySp, false, false, colW, 1).heightDp
         var bottom = 0f
-        if (c.hasRankScore) bottom += bodyLine
-        if (c.hasProgress) bottom += (if (c.hasRankScore) ROW_GAP_DP else 0f) + maxOf(BAR_DP, bodyLine)
+        if (c.hasRankScore && withRankScore) bottom += bodyLine
 
         // ── Total height without the time row ─────────────────────────────────
         // The gap is only counted if there is actually a bottom block to separate from.
@@ -314,9 +344,9 @@ object Fit {
 
         if (mustShowTime) {
             // Time is mandatory: fail if it's absent or if total height exceeds the column.
-            if (c.timeRead == null || required + timeNeed > colH) return null
+            if (c.timeRead == null || !valuesFit || required + timeNeed > colH) return null
             return FitPlan(k, titleSp, headlineSp, authorSp, bodySp, valueSp, labelSp, shortLabels,
-                withHeadline && c.headline != null, headlineLines, showTime = true, gap, fits = true)
+                withHeadline && c.headline != null, headlineLines, showTime = true, gap, fits = true, showRankScore = withRankScore || !c.hasRankScore)
         }
 
         // Time is optional: fail if the base layout doesn't fit (unless forced).
@@ -324,9 +354,9 @@ object Fit {
 
         // Show the time row only if there is enough leftover room after everything else.
         var showTime = false
-        if (required <= colH && c.timeRead != null) showTime = required + timeNeed <= colH
+        if (required <= colH && c.timeRead != null && valuesFit) showTime = required + timeNeed <= colH
 
         return FitPlan(k, titleSp, headlineSp, authorSp, bodySp, valueSp, labelSp, shortLabels,
-            withHeadline && c.headline != null, headlineLines, showTime, gap, fits = required <= colH)
+            withHeadline && c.headline != null, headlineLines, showTime, gap, fits = required <= colH, showRankScore = withRankScore || !c.hasRankScore)
     }
-}   
+}

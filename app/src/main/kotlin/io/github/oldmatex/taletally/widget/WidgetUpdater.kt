@@ -85,7 +85,7 @@ object WidgetUpdater {
             }
         }
         for (id in ids) {
-            val views = buildViews(ctx, item, message, sizeDp(ctx, mgr, id))
+            val views = buildViews(ctx, item, message, sizeDp(ctx, mgr, id), optionsText(mgr, id))
             val open = Intent(ctx, LaunchActivity::class.java)
                 .putExtra(LaunchActivity.EXTRA_ID, item?.id)
                 .putExtra(LaunchActivity.EXTRA_KIND, kind)
@@ -123,10 +123,22 @@ object WidgetUpdater {
         return Pair(w.toFloat(), h.toFloat())
     }
 
+    /** Test aid: draws a small line on each widget with the size the launcher reported and the k that was chosen. */
+    private const val SHOW_DEBUG = true
+    private const val DEBUG_HEIGHT_DP = 24f
+
+    /** The raw sizes the launcher reports (dp): min/max width and height. Shown on the debug line. */
+    private fun optionsText(mgr: AppWidgetManager, id: Int): String {
+        val o = mgr.getAppWidgetOptions(id)
+        fun g(key: String) = o.getInt(key, -1)
+        return "min ${g(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)}x${g(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)}" +
+            " max ${g(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)}x${g(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)}"
+    }
+
     private fun size(views: RemoteViews, id: Int, sp: Float) = views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sp)
 
     /** Ordinary views filled with text; the sizes are chosen here from the widget's size, the launcher lays them out. */
-    private fun buildViews(ctx: Context, item: Item?, message: String?, sizeDp: Pair<Float, Float>): RemoteViews {
+    private fun buildViews(ctx: Context, item: Item?, message: String?, sizeDp: Pair<Float, Float>, optionsText: String): RemoteViews {
         if (item == null) {
             val v = RemoteViews(ctx.packageName, R.layout.widget_message)
             val text = message ?: "Tale Tally"
@@ -155,18 +167,31 @@ object WidgetUpdater {
         val timeLeft = if (timeRead != null) Rules.timeLeft(item) else null
         val progress = item.progress
 
-        val (colW, colH) = Fit.textColumn(sizeDp.first, sizeDp.second)
+        val (colW, colH0) = Fit.textColumn(sizeDp.first, sizeDp.second)
+        // The debug line takes a little height, so leave room for it while testing.
+        val colH = if (SHOW_DEBUG) colH0 - DEBUG_HEIGHT_DP else colH0
         val plan = Fit.plan(
             FitInput(item.displayTitle, headline, author, timeRead, timeLeft, rankText != null, progress != null),
             colW, colH, AndroidMeasurer(ctx),
         )
 
+        if (SHOW_DEBUG) {
+            v.setTextViewText(R.id.debug, "k=${"%.2f".format(plan.k)} used ${sizeDp.first.toInt()}x${sizeDp.second.toInt()}dp col ${colW.toInt()}x${colH0.toInt()} fits=${plan.fits}\n$optionsText")
+            v.setTextViewTextSize(R.id.debug, TypedValue.COMPLEX_UNIT_SP, 9f)
+            v.setViewVisibility(R.id.debug, View.VISIBLE)
+        } else {
+            v.setViewVisibility(R.id.debug, View.GONE)
+        }
         v.setTextViewText(R.id.title, item.displayTitle)
         size(v, R.id.title, plan.titleSp)
         show(v, R.id.headline, if (plan.showHeadline) headline else null)
         size(v, R.id.headline, plan.headlineSp)
         v.setInt(R.id.headline, "setMaxLines", plan.headlineLines)
         show(v, R.id.author, author)
+        // The gaps between the rows come from Fit.kt (change them there): padding above each row.
+        v.setViewPadding(R.id.headline, 0, (Fit.TITLE_TO_HEADLINE_DP * density).toInt(), 0, 0)
+        v.setViewPadding(R.id.author, 0, (Fit.TO_AUTHOR_DP * density).toInt(), 0, 0)
+        v.setViewPadding(R.id.time_label_row, 0, (Fit.TIME_VALUE_TO_LABEL_DP * density).toInt(), 0, 0)
         size(v, R.id.author, plan.authorSp)
 
         // Time row: read on the left, left on the right (only the left column when there is no time left).
@@ -177,16 +202,17 @@ object WidgetUpdater {
             v.setTextViewText(R.id.time_read_label, if (plan.shortLabels) "Read" else "Time read")
             show(v, R.id.time_left_value, timeLeft)
             show(v, R.id.time_left_label, if (timeLeft != null) (if (plan.shortLabels) "Left" else "Time left") else null)
-            v.setViewVisibility(R.id.time_left_col, if (timeLeft != null) View.VISIBLE else View.GONE)
             for (id in intArrayOf(R.id.time_read_value, R.id.time_left_value)) size(v, id, plan.timeValueSp)
             for (id in intArrayOf(R.id.time_read_label, R.id.time_left_label)) size(v, id, plan.timeLabelSp)
         }
 
-        show(v, R.id.rank, rankText)
-        show(v, R.id.score, scoreText)
+        // The rank/score row is hidden when there is nothing to show or when Fit dropped it for lack of height.
+        val rankShown = rankText != null && plan.showRankScore
+        show(v, R.id.rank, if (rankShown) rankText else null)
+        show(v, R.id.score, if (rankShown) scoreText else null)
         size(v, R.id.rank, plan.bodySp)
         size(v, R.id.score, plan.bodySp)
-        v.setViewVisibility(R.id.rank_row, if (rankText != null) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.rank_row, if (rankShown) View.VISIBLE else View.GONE)
         // 8dp between the time row and whatever comes next, only when the time row is shown.
         val rankTop = if (showTime) Fit.TIME_TO_NEXT_DP else 0f
         v.setViewPadding(R.id.rank_row, 0, (rankTop * density).toInt(), 0, 0)
@@ -195,8 +221,7 @@ object WidgetUpdater {
             val p = progress.coerceIn(0.0, 1.0)
             v.setProgressBar(R.id.progress, 1000, Math.round(p * 1000).toInt(), false)
             v.setViewVisibility(R.id.progress_row, View.VISIBLE)
-            val progressTop = if (rankText != null) Fit.ROW_GAP_DP else if (showTime) Fit.TIME_TO_NEXT_DP else 0f
-            v.setViewPadding(R.id.progress_row, 0, (progressTop * density).toInt(), 0, 0)
+            v.setViewPadding(R.id.progress_row, 0, (Fit.AUTHOR_TO_BAR_DP * density).toInt(), 0, 0)
         } else {
             v.setViewVisibility(R.id.progress_row, View.GONE)
         }
