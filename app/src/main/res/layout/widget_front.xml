@@ -96,8 +96,10 @@
                 android:progressDrawable="@drawable/tt_progress" />
         </LinearLayout>
 
-        <!-- Empty space BELOW the progress line (same weight as the one above it). -->
+        <!-- Empty space BELOW the progress line (same weight as the one above it). Hidden by the code when the line
+             is held BAR_TO_BOTTOM_MAX_DP above the bottom block. -->
         <FrameLayout
+            android:id="@+id/space_below"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1" />

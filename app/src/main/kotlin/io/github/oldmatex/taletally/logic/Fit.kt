@@ -69,6 +69,9 @@ data class FitInput(
  * @property bottomGapDp    Gap (dp) between the top text block and the bottom block.
  * @property showRankScore  Whether the rank/score row is visible (it is dropped only when the time row,
  *                          the headline and everything else have already gone and it still does not fit).
+ * @property spareDp       Estimated empty height (dp) left over once everything shown is placed, on top of the
+ *                          minimum gaps. The progress line takes half of it above and half below, up to
+ *                          BAR_TO_BOTTOM_MAX_DP below.
  * @property fits           False only when even the last-resort (forced) layout overflows —
  *                          the widget will clip.
  */
@@ -87,6 +90,7 @@ data class FitPlan(
     val bottomGapDp: Float,
     val fits: Boolean,
     val showRankScore: Boolean = true,
+    val spareDp: Float = 0f,
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -161,6 +165,9 @@ object Fit {
     // ── Progress line (0.3.6): midway in the empty space between the top text and the bottom block ──
     // The empty space is split equally above and below it. BOTTOM_GAP_DP / BOTTOM_GAP_TIGHT_DP are the
     // smallest gaps allowed above AND below it when the widget is short.
+    // The line stays midway until the space below it would be more than this; after that it stays this far
+    // above the bottom block and all the extra space goes above it.
+    const val BAR_TO_BOTTOM_MAX_DP = 20f
     // BAR_DP above is now 6 (the line's height). It must match android:layout_height of the bar in widget_front.xml.
     // ROW_GAP_DP above is no longer used (the bar is not next to the rank/score row any more).
 
@@ -346,7 +353,8 @@ object Fit {
             // Time is mandatory: fail if it's absent or if total height exceeds the column.
             if (c.timeRead == null || !valuesFit || required + timeNeed > colH) return null
             return FitPlan(k, titleSp, headlineSp, authorSp, bodySp, valueSp, labelSp, shortLabels,
-                withHeadline && c.headline != null, headlineLines, showTime = true, gap, fits = true, showRankScore = withRankScore || !c.hasRankScore)
+                withHeadline && c.headline != null, headlineLines, showTime = true, gap, fits = true, showRankScore = withRankScore || !c.hasRankScore,
+                spareDp = (colH - required - timeNeed).coerceAtLeast(0f))
         }
 
         // Time is optional: fail if the base layout doesn't fit (unless forced).
@@ -357,6 +365,7 @@ object Fit {
         if (required <= colH && c.timeRead != null && valuesFit) showTime = required + timeNeed <= colH
 
         return FitPlan(k, titleSp, headlineSp, authorSp, bodySp, valueSp, labelSp, shortLabels,
-            withHeadline && c.headline != null, headlineLines, showTime, gap, fits = required <= colH, showRankScore = withRankScore || !c.hasRankScore)
+            withHeadline && c.headline != null, headlineLines, showTime, gap, fits = required <= colH, showRankScore = withRankScore || !c.hasRankScore,
+            spareDp = (colH - required - (if (showTime) timeNeed else 0f)).coerceAtLeast(0f))
     }
 }

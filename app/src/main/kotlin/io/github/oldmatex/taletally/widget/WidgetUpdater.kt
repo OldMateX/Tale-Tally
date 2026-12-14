@@ -221,9 +221,17 @@ object WidgetUpdater {
             val p = progress.coerceIn(0.0, 1.0)
             v.setProgressBar(R.id.progress, 1000, Math.round(p * 1000).toInt(), false)
             v.setViewVisibility(R.id.progress_row, View.VISIBLE)
-            val g = (plan.bottomGapDp * density).toInt()
-            v.setViewPadding(R.id.progress_row, 0, g, 0, g)   // smallest gap above and below the line
+            // Midway in the empty space (equal space above and below) while the space below the line stays
+            // under BAR_TO_BOTTOM_MAX_DP; beyond that the line stays that far above the bottom block and the
+            // extra space goes above it.
+            val gUp = (plan.bottomGapDp * density).toInt()
+            val half = plan.spareDp / 2f
+            val held = plan.bottomGapDp + half > Fit.BAR_TO_BOTTOM_MAX_DP
+            val gDown = ((if (held) Fit.BAR_TO_BOTTOM_MAX_DP else plan.bottomGapDp) * density).toInt()
+            v.setViewPadding(R.id.progress_row, 0, gUp, 0, gDown)
+            v.setViewVisibility(R.id.space_below, if (held) View.GONE else View.VISIBLE)
         } else {
+            v.setViewVisibility(R.id.space_below, View.VISIBLE)
             v.setViewVisibility(R.id.progress_row, View.GONE)
         }
         // The gap above the whole bottom block: 12dp, or 6dp when space is tight.
