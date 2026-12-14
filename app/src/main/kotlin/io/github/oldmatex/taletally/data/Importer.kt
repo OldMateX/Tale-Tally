@@ -212,7 +212,9 @@ class Importer(private val ctx: Context) {
             return null
         }
         val md5 = t.string("partial_md5_checksum") ?: return null
-        // The book information you edit in KOReader is kept in custom_metadata.lua, and it wins over the book file's own.
+        // The book information you edit in KOReader is kept in custom_metadata.lua. The edited values are in
+        // "custom_props"; its "doc_props" only keeps the ORIGINAL values (so KOReader can restore them), so those
+        // must not be used. An edited value wins over the book file's own (metadata.*.lua "doc_props").
         val custom = files.firstOrNull { it.name == "custom_metadata.lua" }?.let {
             try {
                 Lua.parse(it.readText())
@@ -220,17 +222,16 @@ class Importer(private val ctx: Context) {
                 null
             }
         }
-        fun text(vararg path: String): String? = clean(custom?.string(*path) ?: t.string(*path))
-        val series = clean(custom?.string("custom_props", "series") ?: custom?.string("doc_props", "series") ?: t.string("doc_props", "series"))
+        fun text(key: String): String? = clean(custom?.string("custom_props", key) ?: t.string("doc_props", key))
+        val series = text("series")
         val index = looseNumber(custom?.at("custom_props", "series_index"))
-            ?: looseNumber(custom?.at("doc_props", "series_index"))
             ?: looseNumber(t.at("doc_props", "series_index"))
-        val authors = (custom?.string("doc_props", "authors") ?: t.string("doc_props", "authors"))
+        val authors = (custom?.string("custom_props", "authors") ?: t.string("doc_props", "authors"))
             ?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString(", ")?.takeIf { it.isNotEmpty() }
         return Sidecar(
             md5 = md5,
             docPath = t.string("doc_path"),
-            title = text("doc_props", "title"),
+            title = text("title"),
             authors = authors,
             series = series,
             seriesIndex = index,
