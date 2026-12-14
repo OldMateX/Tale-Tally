@@ -167,7 +167,7 @@ object Fit {
     // smallest gaps allowed above AND below it when the widget is short.
     // The line stays midway until the space below it would be more than this; after that it stays this far
     // above the bottom block and all the extra space goes above it.
-    const val BAR_TO_BOTTOM_MAX_DP = 40f
+    const val BAR_TO_BOTTOM_MAX_DP = 24f
     // BAR_DP above is now 6 (the line's height). It must match android:layout_height of the bar in widget_front.xml.
     // ROW_GAP_DP above is no longer used (the bar is not next to the rank/score row any more).
 
@@ -184,7 +184,7 @@ object Fit {
      * @return Pair(textColumnWidthDp, textColumnHeightDp)
      */
     fun textColumn(widthDp: Float, heightDp: Float): Pair<Float, Float> =
-        Pair(((widthDp - 30f) * 0.6f).coerceAtLeast(40f), (heightDp - 20f).coerceAtLeast(40f))
+        Pair(((widthDp - 30f) * 0.6f).coerceAtLeast(24f), (heightDp - 20f).coerceAtLeast(24f))
 
     // ── Internal helpers ────────────────────────────────────────────────────
 
