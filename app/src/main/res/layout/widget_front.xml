@@ -81,11 +81,11 @@
                 android:id="@+id/progress"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="0dp"
-                android:layout_height="6dp"
+                android:layout_height="4dp"
                 android:layout_weight="1"
                 android:max="1000"
-                android:maxHeight="6dp"
-                android:minHeight="6dp"
+                android:maxHeight="4dp"
+                android:minHeight="4dp"
                 android:progressDrawable="@drawable/tt_progress" />
         </LinearLayout>
 

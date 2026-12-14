@@ -142,14 +142,14 @@ object Fit {
     const val K_STEP = 0.05f            // How much k drops each time it is tried (1.00, 0.95, 0.90, ... down to MIN_K)
 
     // ── Vertical spacing (dp) ───────────────────────────────────────────────
-    const val TITLE_TO_HEADLINE_DP = 4f    // Gap between title and headline
-    const val TO_AUTHOR_DP = 3f            // Gap between last top row and author
-    const val BOTTOM_GAP_DP = 12f          // Normal gap between top block and bottom block
-    const val BOTTOM_GAP_TIGHT_DP = 6f     // Tight gap (tried when normal gap doesn't fit)
-    const val TIME_TO_NEXT_DP = 8f         // Gap between time row and the block below it
-    const val TIME_VALUE_TO_LABEL_DP = 4f  // Gap between time value and its label
+    const val TITLE_TO_HEADLINE_DP = 0f    // Gap between title and headline
+    const val TO_AUTHOR_DP = 2f            // Gap between last top row and author
+    const val BOTTOM_GAP_DP = 8f          // Normal gap between top block and bottom block
+    const val BOTTOM_GAP_TIGHT_DP = 4f     // Tight gap (tried when normal gap doesn't fit)
+    const val TIME_TO_NEXT_DP = 2f         // Gap between time row and the block below it
+    const val TIME_VALUE_TO_LABEL_DP = 0f  // Gap between time value and its label
     const val ROW_GAP_DP = 4f              // Gap between rank/score row and progress bar
-    const val BAR_DP = 6f                  // Height of the progress bar (keep equal to widget_front.xml)
+    const val BAR_DP = 4f                  // Height of the progress bar (keep equal to widget_front.xml)
 
     // ── More settings (added in 0.3.3) ───────────────────────────────────────
     // A title that needs THREE lines drops a further 4sp: all three lines use this one size.
@@ -160,7 +160,7 @@ object Fit {
 
     // ── Added in 0.3.4: the progress line now sits directly under the author ──
     // Gap between the author and the progress line.
-    const val AUTHOR_TO_BAR_DP = 6f
+    const val AUTHOR_TO_BAR_DP = 4f
     // BAR_DP above is now 6 (the line's height). It must match android:layout_height of the bar in widget_front.xml.
     // ROW_GAP_DP above is no longer used (the bar is not next to the rank/score row any more).
 

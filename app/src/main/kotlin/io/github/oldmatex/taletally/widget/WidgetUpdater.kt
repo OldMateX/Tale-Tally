@@ -124,7 +124,7 @@ object WidgetUpdater {
     }
 
     /** Test aid: draws a small line on each widget with the size the launcher reported and the k that was chosen. */
-    private const val SHOW_DEBUG = true
+    private const val SHOW_DEBUG = false
     private const val DEBUG_HEIGHT_DP = 24f
 
     /** The raw sizes the launcher reports (dp): min/max width and height. Shown on the debug line. */
