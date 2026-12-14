@@ -114,10 +114,10 @@ data class FitPlan(
  *
  * | Row           | Size          | Notes |
  * |---------------|---------------|-------|
- * | Title         | 32 sp         | Drops to 28 sp if it wraps to 2 lines (both lines shrink together) |
+ * | Title         | 40 sp         | Drops to 32 sp if it wraps to 2 lines (both lines shrink together) |
  * | Headline      | title − 8 sp  | Always smaller than the title |
- * | Author        | 20 sp         | Italic |
- * | Rank / Score  | 16 sp         | |
+ * | Author        | 24 sp         | Italic |
+ * | Rank / Score  | 20 sp         | |
  * | Time value    | 16 sp         | Single full-width line (like rank/score) |
  * | Time label    | 12 sp         | Becomes "Read"/"Left" if "Time read / Time left" doesn't fit in full width |
  *
@@ -128,13 +128,13 @@ data class FitPlan(
 object Fit {
 
     // ── Base font sizes (sp, before scaling by k) ──────────────────────────
-    const val TITLE_SP = 48f            // Title when it fits on one line
-    const val TITLE_TWO_LINES_SP = 40f  // Title when it wraps to two lines (both lines use this size)
-    const val HEADLINE_LESS_SP = 16f     // Headline = titleSp − this value
-    const val AUTHOR_SP = 20f           // Author name
-    const val BODY_SP = 16f             // Rank/score text, progress label
-    const val TIME_VALUE_SP = 16f       // Time numbers ("3h 20m")
-    const val TIME_LABEL_SP = 14f       // Time labels ("Time read", "Time left")
+    const val TITLE_SP = 32f            // Title when it fits on one line
+    const val TITLE_TWO_LINES_SP = 28f  // Title when it wraps to two lines (both lines use this size)
+    const val HEADLINE_LESS_SP = 4f     // Headline = titleSp − this value
+    const val AUTHOR_SP = 24f           // Author name
+    const val BODY_SP = 20f             // Rank/score text, progress label
+    const val TIME_VALUE_SP = 20f       // Time numbers ("3h 20m")
+    const val TIME_LABEL_SP = 16f       // Time labels ("Time read", "Time left")
     const val MIN_SP = 8f               // Global floor for any font size
 
     // ── Minimum scale factor ────────────────────────────────────────────────
@@ -148,7 +148,7 @@ object Fit {
     const val TIME_TO_NEXT_DP = 8f         // Gap between time row and the block below it
     const val TIME_VALUE_TO_LABEL_DP = 4f  // Gap between time value and its label
     const val ROW_GAP_DP = 4f              // Gap between rank/score row and progress bar
-    const val BAR_DP = 12f                 // Height of the progress bar
+    const val BAR_DP = 8f                 // Height of the progress bar
 
     // ── Public helpers ──────────────────────────────────────────────────────
 
