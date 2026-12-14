@@ -69,8 +69,15 @@
             android:maxLines="1"
             android:textColor="#000000" />
 
-        <!-- Progress line: directly under the author, above the spare space. Thin; its height is fixed here
-             (a RemoteViews height can't be set from code below Android 12). Keep BAR_DP in Fit.kt equal to it. -->
+        <!-- Empty space ABOVE the progress line. It and the empty space below the line have equal weight,
+             so the line sits exactly midway between the top text and the bottom block, and both shrink together. -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <!-- Progress line. Thin; its height is fixed here (a RemoteViews height can't be set from code below
+             Android 12). Keep BAR_DP in Fit.kt equal to it. -->
         <LinearLayout
             android:id="@+id/progress_row"
             android:layout_width="match_parent"
@@ -89,7 +96,7 @@
                 android:progressDrawable="@drawable/tt_progress" />
         </LinearLayout>
 
-        <!-- The only flexible space: whatever height is left sits here. -->
+        <!-- Empty space BELOW the progress line (same weight as the one above it). -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"

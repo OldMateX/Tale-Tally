@@ -158,9 +158,9 @@ object Fit {
     // Lower it (e.g. 0.8) to make ALL text smaller everywhere, whatever the widget size.
     const val MAX_K = 1.0f
 
-    // ── Added in 0.3.4: the progress line now sits directly under the author ──
-    // Gap between the author and the progress line.
-    const val AUTHOR_TO_BAR_DP = 4f
+    // ── Progress line (0.3.6): midway in the empty space between the top text and the bottom block ──
+    // The empty space is split equally above and below it. BOTTOM_GAP_DP / BOTTOM_GAP_TIGHT_DP are the
+    // smallest gaps allowed above AND below it when the widget is short.
     // BAR_DP above is now 6 (the line's height). It must match android:layout_height of the bar in widget_front.xml.
     // ROW_GAP_DP above is no longer used (the bar is not next to the rank/score row any more).
 
@@ -315,8 +315,8 @@ object Fit {
         if (c.author != null)
             top += TO_AUTHOR_DP + m.measure(c.author, authorSp, false, italic = true, colW, 1).heightDp
 
-        // The progress line sits directly under the author, so it is part of the TOP block.
-        if (c.hasProgress) top += AUTHOR_TO_BAR_DP + BAR_DP
+        // The progress line sits midway in the empty space: at least the gap above it and the gap below it.
+        val barBlock = if (c.hasProgress) gap + BAR_DP + gap else 0f
 
         // ── Compute total height of the BOTTOM block (rank/score only; the bar is in the top block) ─
         // "Ag" is a proxy string whose line height matches the font (avoids measuring real content).
@@ -326,7 +326,7 @@ object Fit {
 
         // ── Total height without the time row ─────────────────────────────────
         // The gap is only counted if there is actually a bottom block to separate from.
-        val required = top + (if (bottom > 0f) gap else 0f) + bottom
+        val required = top + barBlock + (if (bottom > 0f && !c.hasProgress) gap else 0f) + bottom
 
         // ── Height of the time row and the extra space it needs ───────────────
         // Time row = value line + gap + label line (each full-width, 1 line).
@@ -338,7 +338,7 @@ object Fit {
 
         // Space the time row needs = its own height + the gap that separates it
         // from the bottom block (TIME_TO_NEXT_DP) or from the top block (gap) if there's no bottom.
-        val timeNeed = timeH + (if (bottom > 0f) TIME_TO_NEXT_DP else gap)
+        val timeNeed = timeH + (if (bottom > 0f) TIME_TO_NEXT_DP else if (c.hasProgress) 0f else gap)
 
         // ── Decision logic ────────────────────────────────────────────────────
 
