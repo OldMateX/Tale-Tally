@@ -239,7 +239,8 @@ class Importer(private val ctx: Context) {
             status = t.string("summary", "status"),
             docPages = t.number("doc_pages")?.toInt(),
             modified = parseDay(t.string("summary", "modified")),
-            customCover = files.firstOrNull { it.isFile && it.name.startsWith("custom_cover.") },
+            // KOReader saves a picked cover as cover.<ext> in the .sdr (cover.orig.<ext> is only a backup).
+            customCover = files.firstOrNull { it.isFile && it.name.substringBeforeLast('.', "") == "cover" },
         )
     }
 

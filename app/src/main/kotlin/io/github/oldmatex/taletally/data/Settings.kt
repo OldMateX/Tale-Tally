@@ -23,6 +23,11 @@ class Settings(ctx: Context) {
         get() = prefs.getString("fabDir", "$root/Fabularium-Eink") ?: "$root/Fabularium-Eink"
         set(v) = prefs.edit().putString("fabDir", v.trim()).apply()
 
+    /** E-ink mode: use the cover-eink picture (or a black-and-white one made here). Off = the colour cover. */
+    var einkMode: Boolean
+        get() = prefs.getBoolean("einkMode", false)
+        set(v) = prefs.edit().putBoolean("einkMode", v).apply()
+
     /** Tale Tally's own database lives here, where you can see it and copy it. */
     val dbFile: File get() = File(File(root, "Documents/TaleTally"), "taletally.sqlite3")
 }

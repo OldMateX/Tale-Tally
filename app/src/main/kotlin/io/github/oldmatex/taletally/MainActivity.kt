@@ -80,6 +80,19 @@ class MainActivity : Activity() {
         column.addView(fabField)
 
         column.addView(
+            android.widget.CheckBox(this).apply {
+                text = "E-ink mode (use the e-ink cover; off = colour cover)"
+                textSize = 16f
+                setTextColor(android.graphics.Color.BLACK)
+                isChecked = settings.einkMode
+                setOnCheckedChangeListener { _, on ->
+                    settings.einkMode = on
+                    val ctx: Context = applicationContext
+                    Thread { WidgetUpdater.updateAll(ctx, false) }.start()
+                }
+            },
+        )
+        column.addView(
             Button(this).apply {
                 text = "Save folders and refresh"
                 setOnClickListener {
