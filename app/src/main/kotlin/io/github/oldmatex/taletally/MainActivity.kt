@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import io.github.oldmatex.taletally.data.Access
+import io.github.oldmatex.taletally.data.Covers
 import io.github.oldmatex.taletally.data.Importer
 import io.github.oldmatex.taletally.data.Store
 import io.github.oldmatex.taletally.logic.Item
@@ -93,6 +94,36 @@ class MainActivity : Activity() {
             },
         )
         column.addView(
+            android.widget.CheckBox(this).apply {
+                text = "Screensaver borders white (off = black)"
+                textSize = 16f
+                setTextColor(android.graphics.Color.BLACK)
+                isChecked = settings.fillWhite
+                setOnCheckedChangeListener { _, on -> settings.fillWhite = on }
+            },
+        )
+        column.addView(
+            android.widget.CheckBox(this).apply {
+                text = "Make screensavers for new books automatically"
+                textSize = 16f
+                setTextColor(android.graphics.Color.BLACK)
+                isChecked = settings.autoScreensavers
+                setOnCheckedChangeListener { _, on -> settings.autoScreensavers = on }
+            },
+        )
+        column.addView(
+            Button(this).apply {
+                text = "Make e-ink covers for books"
+                setOnClickListener { runCovers(false) }
+            },
+        )
+        column.addView(
+            Button(this).apply {
+                text = "Make screensavers for every book"
+                setOnClickListener { runCovers(true) }
+            },
+        )
+        column.addView(
             Button(this).apply {
                 text = "Save folders and refresh"
                 setOnClickListener {
@@ -150,6 +181,41 @@ class MainActivity : Activity() {
         if (Access.hasAllFiles(this)) refresh()
     }
 
+    /** The real screen in pixels, upright (short side = width). */
+    private fun screenPixels(): Pair<Int, Int> {
+        val wm = getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
+        val (a, b) = if (Build.VERSION.SDK_INT >= 30) {
+            val r = wm.maximumWindowMetrics.bounds
+            r.width() to r.height()
+        } else {
+            val m = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.getRealMetrics(m)
+            m.widthPixels to m.heightPixels
+        }
+        return minOf(a, b) to maxOf(a, b)
+    }
+
+    /** [screensavers] false = the e-ink covers, true = the screensavers. */
+    private fun runCovers(screensavers: Boolean) {
+        val ctx: Context = applicationContext
+        val (w, h) = screenPixels()
+        status.text = if (screensavers) "Making screensavers (${w}x$h)..." else "Making e-ink covers..."
+        Thread {
+            val progress = Covers.Progress { done, total ->
+                runOnUiThread { status.text = (if (screensavers) "Screensavers" else "E-ink covers") + ": $done of $total" }
+            }
+            val result = try {
+                if (screensavers) Covers.makeScreensavers(ctx, w, h, progress) else Covers.makeEinkCovers(ctx, progress)
+            } catch (e: RuntimeException) {
+                null
+            }
+            val message = if (result == null) "That did not finish." else (if (screensavers) "Screensavers: " else "E-ink covers: ") + result
+            runOnUiThread { status.text = message }
+            if (!screensavers) WidgetUpdater.updateAll(ctx, false)
+        }.start()
+    }
+
     private fun refresh() {
         status.text = "Reading KOReader and Fabularium..."
         val ctx: Context = applicationContext
@@ -178,6 +244,15 @@ class MainActivity : Activity() {
                 showList(shown)
             }
             WidgetUpdater.updateAll(ctx, false)
+            if (TaleSettings(ctx).autoScreensavers && Access.hasAllFiles(ctx)) {
+                val (w, h) = screenPixels()
+                try {
+                    val made = Covers.makeScreensavers(ctx, w, h).made
+                    if (made > 0) runOnUiThread { status.text = message + "\nMade $made new screensavers." }
+                } catch (e: RuntimeException) {
+                    // screensavers are optional: a failure here must not break the refresh
+                }
+            }
         }.start()
     }
 

@@ -183,6 +183,9 @@ class Importer(private val ctx: Context) {
         }
     }
 
+    /** Title and authors as the book's KOReader folder (.sdr) has them, edits included; null if it has none. */
+    fun sidecarNames(sdr: File): Pair<String?, String?>? = readSidecar(sdr)?.let { it.title to it.authors }
+
     private fun findSidecars(roots: List<File>): Map<String, Sidecar> {
         val out = HashMap<String, Sidecar>()
         for (root in roots) walk(root, 0, out)

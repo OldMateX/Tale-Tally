@@ -46,6 +46,27 @@ object EpubCover {
         return read(zip, resolve(baseDir, percentDecode(href)))
     }
 
+    /** The book's own title and author(s) from the EPUB's metadata (either may be null). */
+    fun meta(file: File): Pair<String?, String?> = try {
+        ZipFile(file).use { zip ->
+            val container = parse(read(zip, "META-INF/container.xml") ?: return@use null to null)
+            val opfPath = container?.let { c ->
+                elements(c, "rootfile").firstNotNullOfOrNull { it.getAttribute("full-path").takeIf { p -> p.isNotEmpty() } }
+            }
+            val opf = opfPath?.let { parse(read(zip, it) ?: return@use null to null) }
+            if (opf == null) {
+                null to null
+            } else {
+                fun text(e: Element) = e.textContent.trim().replace(Regex("\\s+"), " ")
+                val title = elements(opf, "title").map { text(it) }.firstOrNull { it.isNotEmpty() }
+                val authors = elements(opf, "creator").map { text(it) }.filter { it.isNotEmpty() }.distinct()
+                title to authors.joinToString(", ").takeIf { it.isNotEmpty() }
+            }
+        }
+    } catch (e: Exception) {
+        null to null
+    }
+
     private fun read(zip: ZipFile, name: String): ByteArray? {
         var entry = zip.getEntry(name)
         if (entry == null) {

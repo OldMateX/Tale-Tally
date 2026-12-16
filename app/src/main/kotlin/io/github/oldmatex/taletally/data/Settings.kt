@@ -28,6 +28,16 @@ class Settings(ctx: Context) {
         get() = prefs.getBoolean("einkMode", false)
         set(v) = prefs.edit().putBoolean("einkMode", v).apply()
 
+    /** Screensaver borders: true = white, false = black. */
+    var fillWhite: Boolean
+        get() = prefs.getBoolean("fillWhite", true)
+        set(v) = prefs.edit().putBoolean("fillWhite", v).apply()
+
+    /** Make screensavers for new books on every refresh. */
+    var autoScreensavers: Boolean
+        get() = prefs.getBoolean("autoScreensavers", false)
+        set(v) = prefs.edit().putBoolean("autoScreensavers", v).apply()
+
     /** Tale Tally's own database lives here, where you can see it and copy it. */
     val dbFile: File get() = File(File(root, "Documents/TaleTally"), "taletally.sqlite3")
 }
