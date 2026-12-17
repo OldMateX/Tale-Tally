@@ -55,6 +55,26 @@ class Settings(ctx: Context) {
         get() = prefs.getBoolean("autoScreensavers", false)
         set(v) = prefs.edit().putBoolean("autoScreensavers", v).apply()
 
+    /** Daily reading goal in minutes (books and games together). */
+    var goalMinutes: Int
+        get() = prefs.getInt("goalMinutes", 20)
+        set(v) = prefs.edit().putInt("goalMinutes", v.coerceIn(1, 1440)).apply()
+
+    /** First day of the week, as java.time.DayOfWeek.getValue() (1 = Monday ... 7 = Sunday). */
+    var weekStart: Int
+        get() = prefs.getInt("weekStart", 1)
+        set(v) = prefs.edit().putInt("weekStart", ((v - 1 + 7) % 7) + 1).apply()
+
+    /** Range for stats widgets that have not been given their own: week, fortnight or month. */
+    var statsRange: String
+        get() = prefs.getString("statsRange", "week") ?: "week"
+        set(v) = prefs.edit().putString("statsRange", v).apply()
+
+    /** The range chosen for one stats widget (falls back to [statsRange]). */
+    fun widgetRange(id: Int): String = prefs.getString("statsRange_$id", null) ?: statsRange
+    fun setWidgetRange(id: Int, v: String) = prefs.edit().putString("statsRange_$id", v).apply()
+    fun forgetWidget(id: Int) = prefs.edit().remove("statsRange_$id").apply()
+
     /** Tale Tally's own database lives here, where you can see it and copy it. */
     val dbFile: File get() = File(File(root, "Documents/TaleTally"), "taletally.sqlite3")
 }

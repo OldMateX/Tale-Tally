@@ -61,6 +61,7 @@ object WidgetUpdater {
             update(ctx, ids, kind, import)
             import = false
         }
+        StatsDraw.updateAll(ctx, import)
     }
 
     fun update(ctx: Context, ids: IntArray, kind: String, withImport: Boolean) {

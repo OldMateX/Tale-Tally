@@ -136,6 +136,50 @@ class MainActivity : Activity() {
                 setOnClickListener { runCovers(true) }
             },
         )
+        column.addView(label("Reading goal (minutes a day, books and games together)", 14f))
+        column.addView(
+            EditText(this).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+                setText(settings.goalMinutes.toString())
+                addTextChangedListener(object : android.text.TextWatcher {
+                    override fun afterTextChanged(e: android.text.Editable?) {
+                        e?.toString()?.toIntOrNull()?.let { if (it > 0) settings.goalMinutes = it }
+                    }
+                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                })
+            },
+        )
+        column.addView(
+            Button(this).apply {
+                fun names() = "Week starts on: " + java.time.DayOfWeek.of(settings.weekStart)
+                    .getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())
+                text = names()
+                setOnClickListener { settings.weekStart = settings.weekStart + 1; text = names() }
+            },
+        )
+        column.addView(
+            Button(this).apply {
+                fun names() = "Stats widget shows (default): " + settings.statsRange
+                text = names()
+                setOnClickListener {
+                    settings.statsRange = when (settings.statsRange) { "week" -> "fortnight"; "fortnight" -> "month"; else -> "week" }
+                    text = names()
+                }
+            },
+        )
+        column.addView(
+            Button(this).apply {
+                text = "Reading calendar"
+                setOnClickListener { startActivity(Intent(this@MainActivity, CalendarActivity::class.java)) }
+            },
+        )
+        column.addView(
+            Button(this).apply {
+                text = "Completed books"
+                setOnClickListener { startActivity(Intent(this@MainActivity, CompletedActivity::class.java)) }
+            },
+        )
         column.addView(
             Button(this).apply {
                 text = "Save folders and refresh"

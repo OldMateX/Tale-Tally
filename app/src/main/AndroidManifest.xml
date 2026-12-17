@@ -75,6 +75,30 @@
                 android:resource="@xml/widget_front_all" />
         </receiver>
 
+        <receiver
+            android:name=".widget.StatsWidget"
+            android:exported="true"
+            android:label="Reading stats">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_stats" />
+        </receiver>
+
+        <activity
+            android:name=".StatsConfigActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault.Light.Dialog">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <activity android:name=".CalendarActivity" android:exported="false" />
+        <activity android:name=".CompletedActivity" android:exported="false" />
+
         <!-- Fabularium sends this (explicitly, to this package) when a play session ends. -->
         <receiver
             android:name=".widget.StatsUpdatedReceiver"

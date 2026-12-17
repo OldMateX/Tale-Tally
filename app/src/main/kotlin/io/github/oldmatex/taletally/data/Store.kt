@@ -134,6 +134,16 @@ class Store private constructor(private val db: SQLiteDatabase) : Closeable {
         return out
     }
 
+    /** Seconds read per day (yyyy-MM-dd), summed over every book and game, for days from [from] to [to]. */
+    fun dayTotals(from: String, to: String): Map<String, Long> {
+        val out = HashMap<String, Long>()
+        db.rawQuery(
+            "SELECT day, SUM(seconds) FROM day_time WHERE day >= ? AND day <= ? GROUP BY day",
+            arrayOf(from, to),
+        ).use { c -> while (c.moveToNext()) out[c.getString(0)] = c.getLong(1) }
+        return out
+    }
+
     fun item(id: String): Item? =
         db.rawQuery("SELECT $COLUMNS FROM item WHERE id = ?", arrayOf(id)).use { c ->
             if (c.moveToFirst()) read(c) else null
