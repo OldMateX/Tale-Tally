@@ -88,10 +88,14 @@ object StatsDraw {
             val rows = cells.size / 7
             val (wDp, hDp) = sizeDp(mgr, id)
             val cellW = (((wDp - 8) / 7f - 2f) * density).toInt().coerceAtLeast(8)
-            val cellH = (((hDp - 8 - 14) / rows - 2f) * density).toInt().coerceAtLeast(8)
+            val cellH = (((hDp - 8 - Stats.letterSp(wDp.toFloat()) * 1.3f) / rows - 2f) * density).toInt().coerceAtLeast(8)
             val v = RemoteViews(ctx.packageName, R.layout.widget_stats)
-            val letters = Stats.letters(first)
-            for (i in 0 until 7) v.setTextViewText(res(ctx, "h", i), letters[i])
+            val letters = Stats.headings(first, wDp.toFloat())
+            val sp = Stats.letterSp(wDp.toFloat())
+            for (i in 0 until 7) {
+                v.setTextViewText(res(ctx, "h", i), letters[i])
+                v.setTextViewTextSize(res(ctx, "h", i), android.util.TypedValue.COMPLEX_UNIT_SP, sp)
+            }
             for (r in 0 until 6) v.setViewVisibility(res(ctx, "r", r), if (r < rows) View.VISIBLE else View.GONE)
             for ((i, cell) in cells.withIndex()) {
                 val cid = res(ctx, "c", i)
