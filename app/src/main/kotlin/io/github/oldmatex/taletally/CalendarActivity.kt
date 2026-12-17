@@ -104,7 +104,7 @@ class CalendarActivity : Activity() {
             }
         }
         title.text = month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year +
-            " - Goal " + Stats.goalText(s.goalMinutes) + " / day"
+            " - " + Stats.goalText(s.goalMinutes) + " / day"
         body.post { alignArrows() }
         body.removeAllViews()
         val head = LinearLayout(this)
