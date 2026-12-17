@@ -137,8 +137,11 @@ object StatsDraw {
         return Pair(if (w > 0) w else 250, if (h > 0) h else 80)
     }
 
-    /** Light grey square; the goal part is black, filled from the bottom. A cross marks a finished-book day. */
-    fun square(w: Int, h: Int, fraction: Float, finished: Boolean, density: Float): Bitmap {
+    /** Light grey square; the goal part is black, filled from the bottom. A white cross marks a finished-book day.
+     *  Drawn at twice the size and scaled down by the widget, so the cross has smooth edges. */
+    fun square(w0: Int, h0: Int, fraction: Float, finished: Boolean, density: Float): Bitmap {
+        val w = w0 * 2
+        val h = h0 * 2
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint()
@@ -149,16 +152,14 @@ object StatsDraw {
             c.drawRect(0f, h * (1f - fraction), w.toFloat(), h.toFloat(), p)
         }
         if (finished) {
-            val m = minOf(w, h) * 0.22f
+            val m = minOf(w, h) * 0.25f
             val x = Paint(Paint.ANTI_ALIAS_FLAG)
             x.style = Paint.Style.STROKE
             x.strokeCap = Paint.Cap.ROUND
             x.color = Color.WHITE
-            x.strokeWidth = 3.5f * density
-            c.drawLine(m, m, w - m, h - m, x); c.drawLine(w - m, m, m, h - m, x)
-            x.color = Color.BLACK
-            x.strokeWidth = 1.8f * density
-            c.drawLine(m, m, w - m, h - m, x); c.drawLine(w - m, m, m, h - m, x)
+            x.strokeWidth = 2.2f * density * 2
+            c.drawLine(m, m, w - m, h - m, x)
+            c.drawLine(w - m, m, m, h - m, x)
         }
         return bmp
     }

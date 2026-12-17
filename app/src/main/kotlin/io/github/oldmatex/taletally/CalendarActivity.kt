@@ -45,7 +45,8 @@ class CalendarActivity : Activity() {
         bar.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(Button(this).apply { text = ">"; setOnClickListener { month = month.plusMonths(1); draw() } })
         root.addView(bar)
-        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // Black behind the grid: 1px lines show through around the outside and between the days.
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding(1, 1, 0, 0) }
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
@@ -76,7 +77,7 @@ class CalendarActivity : Activity() {
         body.removeAllViews()
         val head = LinearLayout(this)
         for (l in Stats.letters(first)) {
-            head.addView(TextView(this).apply { text = l; gravity = Gravity.CENTER; setTextColor(Color.BLACK); textSize = 14f }, LinearLayout.LayoutParams(0, -2, 1f))
+            head.addView(TextView(this).apply { text = l; gravity = Gravity.CENTER; setTextColor(Color.BLACK); setBackgroundColor(Color.WHITE); textSize = 14f }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, 1, 1) })
         }
         body.addView(head)
         val rows = Stats.rowsOfMonth(start, first)
@@ -87,7 +88,8 @@ class CalendarActivity : Activity() {
             for (c in 0 until 7) {
                 val d = gridStart.plusDays((r * 7 + c).toLong())
                 val cell = FrameLayout(this)
-                val lp = LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) }
+                cell.setBackgroundColor(Color.WHITE)
+                val lp = LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(0, 0, 1, 1) }
                 if (d.month == month.month && d.year == month.year) {
                     fill(cell, d, d.isAfter(today), totals[d.toString()] ?: 0L, goal, finishedBy[d.toString()])
                 }
@@ -99,7 +101,6 @@ class CalendarActivity : Activity() {
 
     private fun fill(cell: FrameLayout, d: LocalDate, future: Boolean, seconds: Long, goal: Long, book: Item?) {
         cell.setBackgroundColor(Color.WHITE)
-        cell.addView(View(this).apply { setBackgroundColor(Color.rgb(0xDD, 0xDD, 0xDD)) }, FrameLayout.LayoutParams(-1, -1))
         cell.post {
             val w = cell.width
             val h = cell.height
@@ -110,7 +111,7 @@ class CalendarActivity : Activity() {
                 }
             }
             cell.addView(TextView(this).apply {
-                text = d.dayOfMonth.toString(); textSize = 12f; setTextColor(Color.BLACK); setBackgroundColor(Color.WHITE); setPadding(dp(3), 0, dp(3), 0)
+                text = d.dayOfMonth.toString(); textSize = 16f; setTextColor(Color.BLACK); setBackgroundColor(Color.WHITE); setPadding(dp(3), 0, dp(3), 0)
             }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
             if (!future) {
                 val frac = Stats.fraction(seconds, goal)
