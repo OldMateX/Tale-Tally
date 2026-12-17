@@ -56,14 +56,13 @@ class CalendarActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE); setPadding(dp(8), dp(8), dp(8), dp(8)) }
-        title = TextView(this).apply { textSize = 20f; setTextColor(Color.BLACK); typeface = Typeface.DEFAULT_BOLD; setPadding(0, 0, 0, dp(6)) }
-        root.addView(title)
+        title = TextView(this).apply { textSize = 18f; setTextColor(Color.BLACK); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
         // The arrows sit exactly over the first and last day columns; the sizes are set once the grid width is known.
         prev = box(Button(this)).apply { text = "<"; setOnClickListener { month = month.minusMonths(1); draw() } }
         next = box(Button(this)).apply { text = ">"; setOnClickListener { month = month.plusMonths(1); draw() } }
         bar = LinearLayout(this)
         bar.addView(prev, LinearLayout.LayoutParams(0, -2))
-        bar.addView(View(this), LinearLayout.LayoutParams(0, 1))
+        bar.addView(title, LinearLayout.LayoutParams(0, -1))
         bar.addView(next, LinearLayout.LayoutParams(0, -2))
         // Its bottom outline lies on the grid's top line, so the two make one line.
         root.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = -LINE })
@@ -84,7 +83,7 @@ class CalendarActivity : Activity() {
         val end = (slot + LINE).toInt()
         (prev.layoutParams as LinearLayout.LayoutParams).width = end
         (next.layoutParams as LinearLayout.LayoutParams).width = end
-        (bar.getChildAt(1).layoutParams as LinearLayout.LayoutParams).width = body.width - 2 * end
+        (title.layoutParams as LinearLayout.LayoutParams).width = body.width - 2 * end
         bar.requestLayout()
     }
 
@@ -144,7 +143,7 @@ class CalendarActivity : Activity() {
                 }
             }
             cell.addView(TextView(this).apply {
-                text = d.dayOfMonth.toString(); textSize = 16f; setTextColor(Color.BLACK); setBackgroundColor(Color.WHITE); setPadding(dp(3), 0, dp(3), 0)
+                text = d.dayOfMonth.toString(); textSize = 16f; setTextColor(Color.BLACK); setBackgroundColor(Color.argb(204, 255, 255, 255)); setPadding(dp(3), 0, dp(3), 0)
             }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
             if (!future) {
                 val frac = Stats.fraction(seconds, goal)
