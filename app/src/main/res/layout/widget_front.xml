@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Real views, so the launcher lays this out at the widget's true size: nothing is drawn for a guessed size,
-     nothing is stretched. The cover keeps its shape, the gap beside it grows and shrinks, and the text
+     nothing is stretched. The cover keeps its shape, the gap beside it is fixed (20dp), and the text
      sizes itself to fit. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -10,20 +10,23 @@
     android:orientation="horizontal"
     android:padding="10dp">
 
+    <!-- The cover box is only as wide as the cover (its height is the widget's, its width follows its shape, up to
+         a maximum set from code), so the gap to the text is the same for every cover shape. -->
     <FrameLayout
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="4">
+        android:id="@+id/cover_box"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent">
 
         <ImageView
             android:id="@+id/cover_image"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="match_parent"
+            android:adjustViewBounds="true"
             android:scaleType="fitStart" />
 
         <TextView
             android:id="@+id/cover_missing"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="No cover"
             android:textColor="#000000"
@@ -31,11 +34,12 @@
             android:visibility="gone" />
     </FrameLayout>
 
+    <!-- The gap to the cover is added from code (Fit.COVER_TEXT_GAP_DP) as left padding. -->
     <LinearLayout
+        android:id="@+id/text_column"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_marginStart="10dp"
-        android:layout_weight="6"
+        android:layout_weight="1"
         android:orientation="vertical">
 
         <!-- Top block: packed at the top, only the small fixed gaps between lines. Sizes are set from code. -->

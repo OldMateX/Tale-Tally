@@ -3,4 +3,5 @@
     <string name="app_name">Tale Tally</string>
     <string name="widget_front_book_desc">The book you are reading: cover, title, series, author, time read and progress.</string>
     <string name="widget_front_game_desc">The game you last played: cover, title, headline, author, score, rank and progress.</string>
+    <string name="widget_front_all_desc">The book or game you used last: cover, title, series or headline, author, time, score, rank and progress.</string>
 </resources>

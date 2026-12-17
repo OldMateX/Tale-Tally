@@ -146,6 +146,9 @@ object Rules {
     /** The game to show: the most recently played one. */
     fun frontGame(items: List<Item>): Item? = items.filter { it.isGame }.maxByOrNull { it.lastOpen }
 
+    /** The "front all" item: the front book or the front game, whichever was opened last. */
+    fun frontAll(items: List<Item>): Item? = listOfNotNull(frontBook(items), frontGame(items)).maxByOrNull { it.lastOpen }
+
     /** What a screen reader says for the picture the widget draws. */
     fun describe(item: Item): String {
         val parts = ArrayList<String>()

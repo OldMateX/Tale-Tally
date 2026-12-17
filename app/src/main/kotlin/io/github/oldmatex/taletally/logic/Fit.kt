@@ -162,6 +162,13 @@ object Fit {
     // Lower it (e.g. 0.8) to make ALL text smaller everywhere, whatever the widget size.
     const val MAX_K = 1.0f
 
+    // ── Cover and text (0.4.4) ──
+    // The gap between the cover and the text is always this wide, whatever shape the cover is (a square cover
+    // leaves less room for the text than a 2:3 book cover).
+    const val COVER_TEXT_GAP_DP = 20f
+    // The cover is never wider than this share of the widget (inside its 10dp padding); a wider cover is scaled down.
+    const val COVER_MAX_WIDTH_FRACTION = 0.4f
+
     // ── Progress line (0.3.6): midway in the empty space between the top text and the bottom block ──
     // The empty space is split equally above and below it. BOTTOM_GAP_DP / BOTTOM_GAP_TIGHT_DP are the
     // smallest gaps allowed above AND below it when the widget is short.
@@ -177,14 +184,24 @@ object Fit {
      * Computes the width and height (dp) of the text column inside a widget of the given size.
      *
      * Mirrors the layout in `widget_front.xml`:
-     * - Horizontal: 30 dp total padding/margins, text takes 60% of the remaining width.
+     * - Horizontal: 20 dp padding, then the cover (as wide as its shape allows, at most
+     *   [COVER_MAX_WIDTH_FRACTION] of the widget), then [COVER_TEXT_GAP_DP], then the text.
      * - Vertical: 20 dp total padding/margins.
      * - Both are clamped to a minimum of 40 dp so the column never collapses.
      *
      * @return Pair(textColumnWidthDp, textColumnHeightDp)
      */
-    fun textColumn(widthDp: Float, heightDp: Float): Pair<Float, Float> =
-        Pair(((widthDp - 30f) * 0.6f).coerceAtLeast(24f), (heightDp - 20f).coerceAtLeast(24f))
+    fun textColumn(widthDp: Float, heightDp: Float, coverAspect: Float = 2f / 3f): Pair<Float, Float> {
+        val boxH = (heightDp - 20f).coerceAtLeast(24f)
+        val coverW = coverWidth(widthDp, heightDp, coverAspect)
+        return Pair((widthDp - 20f - coverW - COVER_TEXT_GAP_DP).coerceAtLeast(24f), boxH)
+    }
+
+    /** Width (dp) the cover takes: as wide as its shape allows at the widget's height, but not past the maximum share. */
+    fun coverWidth(widthDp: Float, heightDp: Float, coverAspect: Float): Float {
+        val boxH = (heightDp - 20f).coerceAtLeast(24f)
+        return minOf(boxH * coverAspect, COVER_MAX_WIDTH_FRACTION * (widthDp - 20f).coerceAtLeast(24f))
+    }
 
     // ── Internal helpers ────────────────────────────────────────────────────
 

@@ -35,5 +35,7 @@ data class Item(
     companion object {
         const val KIND_BOOK = "book"
         const val KIND_GAME = "game"
+        /** Only used by the "Front all" widget: whichever of book and game was used last. */
+        const val KIND_ALL = "all"
     }
 }

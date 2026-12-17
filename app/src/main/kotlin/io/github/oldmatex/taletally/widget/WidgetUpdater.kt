@@ -53,9 +53,14 @@ object WidgetUpdater {
         val mgr = AppWidgetManager.getInstance(ctx)
         val books = mgr.getAppWidgetIds(ComponentName(ctx, FrontBookWidget::class.java))
         val games = mgr.getAppWidgetIds(ComponentName(ctx, FrontGameWidget::class.java))
-        // Read the sources once, by whichever kind comes first, so a game-only home screen still gets fresh data.
-        if (books.isNotEmpty()) update(ctx, books, Item.KIND_BOOK, withImport)
-        if (games.isNotEmpty()) update(ctx, games, Item.KIND_GAME, withImport && books.isEmpty())
+        val all = mgr.getAppWidgetIds(ComponentName(ctx, FrontAllWidget::class.java))
+        // Read the sources once, by whichever kind comes first, so any mix of widgets on the home screen gets fresh data.
+        var import = withImport
+        for ((ids, kind) in listOf(books to Item.KIND_BOOK, games to Item.KIND_GAME, all to Item.KIND_ALL)) {
+            if (ids.isEmpty()) continue
+            update(ctx, ids, kind, import)
+            import = false
+        }
     }
 
     fun update(ctx: Context, ids: IntArray, kind: String, withImport: Boolean) {
@@ -77,9 +82,17 @@ object WidgetUpdater {
                         }
                     }
                     val items = s.allItems()
-                    item = if (kind == Item.KIND_BOOK) Rules.frontBook(items) else Rules.frontGame(items)
+                    item = when (kind) {
+                        Item.KIND_BOOK -> Rules.frontBook(items)
+                        Item.KIND_GAME -> Rules.frontGame(items)
+                        else -> Rules.frontAll(items)
+                    }
                     if (item == null && message == null) {
-                        message = if (kind == Item.KIND_BOOK) "No book yet. Open Tale Tally and tap Refresh." else "No game yet. Open Tale Tally and tap Refresh."
+                        message = when (kind) {
+                            Item.KIND_BOOK -> "No book yet. Open Tale Tally and tap Refresh."
+                            Item.KIND_GAME -> "No game yet. Open Tale Tally and tap Refresh."
+                            else -> "No book or game yet. Open Tale Tally and tap Refresh."
+                        }
                     }
                 }
             }
@@ -151,14 +164,22 @@ object WidgetUpdater {
         val density = ctx.resources.displayMetrics.density
 
         val cover = CoverProvider.get(ctx, item, COVER_W, COVER_H)
+        // The cover's real shape decides how wide it is, so how much room the text gets.
+        val coverAspect = if (cover != null) cover.width.toFloat() / cover.height else 2f / 3f
+        val coverWidthDp = Fit.coverWidth(sizeDp.first, sizeDp.second, coverAspect)
+        v.setInt(R.id.cover_image, "setMaxWidth", (coverWidthDp * density).toInt())
         if (cover != null) {
             v.setImageViewBitmap(R.id.cover_image, cover)
             v.setViewVisibility(R.id.cover_image, View.VISIBLE)
             v.setViewVisibility(R.id.cover_missing, View.GONE)
+            v.setViewPadding(R.id.cover_box, 0, 0, 0, 0)
         } else {
             v.setViewVisibility(R.id.cover_image, View.GONE)
             v.setViewVisibility(R.id.cover_missing, View.VISIBLE)
+            // Keep the space a cover would take, so the text does not jump left.
+            v.setViewPadding(R.id.cover_box, 0, 0, (coverWidthDp * density).toInt(), 0)
         }
+        v.setViewPadding(R.id.text_column, (Fit.COVER_TEXT_GAP_DP * density).toInt(), 0, 0, 0)
 
         val headline = item.headlineText
         val author = item.author?.trim()?.takeIf { it.isNotEmpty() }
@@ -167,7 +188,7 @@ object WidgetUpdater {
         val timeLeft = if (timeRead != null) Rules.timeLeft(item) else null
         val progress = item.progress
 
-        val (colW, colH0) = Fit.textColumn(sizeDp.first, sizeDp.second)
+        val (colW, colH0) = Fit.textColumn(sizeDp.first, sizeDp.second, coverAspect)
         // The debug line takes a little height, so leave room for it while testing.
         val colH = if (SHOW_DEBUG) colH0 - DEBUG_HEIGHT_DP else colH0
         val plan = Fit.plan(

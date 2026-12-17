@@ -63,6 +63,18 @@
                 android:resource="@xml/widget_front_game" />
         </receiver>
 
+        <receiver
+            android:name=".widget.FrontAllWidget"
+            android:exported="true"
+            android:label="Front all">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_front_all" />
+        </receiver>
+
         <!-- Fabularium sends this (explicitly, to this package) when a play session ends. -->
         <receiver
             android:name=".widget.StatsUpdatedReceiver"

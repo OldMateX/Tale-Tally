@@ -30,6 +30,17 @@ class FrontGameWidget : AppWidgetProvider() {
     }
 }
 
+/** The "front all" widget: the front book or the front game, whichever you used last. */
+class FrontAllWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        WidgetUpdater.updateAsync(context.applicationContext, appWidgetIds, Item.KIND_ALL, true, goAsync())
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle?) {
+        WidgetUpdater.updateAsync(context.applicationContext, intArrayOf(appWidgetId), Item.KIND_ALL, false, goAsync())
+    }
+}
+
 /**
  * Fabularium tells us when a play session ends. It must send this explicitly to this app's package
  * (Android does not deliver implicit broadcasts to apps that are not running).
