@@ -36,17 +36,31 @@ class CalendarActivity : Activity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    /** White, square-cornered button with a black outline as thick as the grid lines. */
+    private fun box(b: Button): Button {
+        b.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.WHITE); setStroke(LINE, Color.BLACK); cornerRadius = 0f
+        }
+        b.setTextColor(Color.BLACK)
+        return b
+    }
+
+    private companion object {
+        /** Width of every outline, in pixels (three times the first version's 1px). */
+        const val LINE = 3
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE); setPadding(dp(8), dp(8), dp(8), dp(8)) }
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        bar.addView(Button(this).apply { text = "<"; setOnClickListener { month = month.minusMonths(1); draw() } })
+        bar.addView(box(Button(this)).apply { text = "<"; setOnClickListener { month = month.minusMonths(1); draw() } })
         title = TextView(this).apply { textSize = 20f; setTextColor(Color.BLACK); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD }
         bar.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(Button(this).apply { text = ">"; setOnClickListener { month = month.plusMonths(1); draw() } })
+        bar.addView(box(Button(this)).apply { text = ">"; setOnClickListener { month = month.plusMonths(1); draw() } })
         root.addView(bar)
         // Black behind the grid: 1px lines show through around the outside and between the days.
-        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding(1, 1, 0, 0) }
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding(LINE, LINE, 0, 0) }
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
@@ -77,7 +91,7 @@ class CalendarActivity : Activity() {
         body.removeAllViews()
         val head = LinearLayout(this)
         for (l in Stats.letters(first)) {
-            head.addView(TextView(this).apply { text = l; gravity = Gravity.CENTER; setTextColor(Color.BLACK); setBackgroundColor(Color.WHITE); textSize = 14f }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, 1, 1) })
+            head.addView(TextView(this).apply { text = l; gravity = Gravity.CENTER; setTextColor(Color.BLACK); setBackgroundColor(Color.WHITE); textSize = 14f }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, LINE, LINE) })
         }
         body.addView(head)
         val rows = Stats.rowsOfMonth(start, first)
@@ -89,7 +103,7 @@ class CalendarActivity : Activity() {
                 val d = gridStart.plusDays((r * 7 + c).toLong())
                 val cell = FrameLayout(this)
                 cell.setBackgroundColor(Color.WHITE)
-                val lp = LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(0, 0, 1, 1) }
+                val lp = LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(0, 0, LINE, LINE) }
                 if (d.month == month.month && d.year == month.year) {
                     fill(cell, d, d.isAfter(today), totals[d.toString()] ?: 0L, goal, finishedBy[d.toString()])
                 }
