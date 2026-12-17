@@ -28,6 +28,10 @@ object Stats {
     fun letters(first: DayOfWeek): List<String> =
         (0 until 7).map { "MTWTFSS"[first.plus(it.toLong()).value - 1].toString() }
 
+    /** "20m", "1hr", "1hr20m". */
+    fun goalText(minutes: Int): String =
+        if (minutes < 60) "${minutes}m" else if (minutes % 60 == 0) "${minutes / 60}hr" else "${minutes / 60}hr${minutes % 60}m"
+
     const val BASE_LETTER_SP = 10f
     /** From this many times the widget's first width, the letters become short names (Mon, Tues ...). */
     const val NAMES_AT = 2f

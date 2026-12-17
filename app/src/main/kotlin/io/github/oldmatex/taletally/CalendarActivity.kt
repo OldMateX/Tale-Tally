@@ -32,6 +32,9 @@ class CalendarActivity : Activity() {
     private var month: YearMonth = YearMonth.now()
     private lateinit var body: LinearLayout
     private lateinit var title: TextView
+    private lateinit var bar: LinearLayout
+    private lateinit var prev: Button
+    private lateinit var next: Button
     private val zone = ZoneId.systemDefault()
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -53,12 +56,17 @@ class CalendarActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE); setPadding(dp(8), dp(8), dp(8), dp(8)) }
-        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        bar.addView(box(Button(this)).apply { text = "<"; setOnClickListener { month = month.minusMonths(1); draw() } })
-        title = TextView(this).apply { textSize = 20f; setTextColor(Color.BLACK); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD }
-        bar.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(box(Button(this)).apply { text = ">"; setOnClickListener { month = month.plusMonths(1); draw() } })
-        root.addView(bar)
+        title = TextView(this).apply { textSize = 20f; setTextColor(Color.BLACK); typeface = Typeface.DEFAULT_BOLD; setPadding(0, 0, 0, dp(6)) }
+        root.addView(title)
+        // The arrows sit exactly over the first and last day columns; the sizes are set once the grid width is known.
+        prev = box(Button(this)).apply { text = "<"; setOnClickListener { month = month.minusMonths(1); draw() } }
+        next = box(Button(this)).apply { text = ">"; setOnClickListener { month = month.plusMonths(1); draw() } }
+        bar = LinearLayout(this)
+        bar.addView(prev, LinearLayout.LayoutParams(0, -2))
+        bar.addView(View(this), LinearLayout.LayoutParams(0, 1))
+        bar.addView(next, LinearLayout.LayoutParams(0, -2))
+        // Its bottom outline lies on the grid's top line, so the two make one line.
+        root.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = -LINE })
         // Black behind the grid: 1px lines show through around the outside and between the days.
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding(LINE, LINE, 0, 0) }
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -68,6 +76,16 @@ class CalendarActivity : Activity() {
     override fun onResume() {
         super.onResume()
         draw()
+    }
+
+    /** First arrow over column 1, last arrow over column 7: same width and edges as those days, lines included. */
+    private fun alignArrows() {
+        val slot = (body.width - LINE) / 7f
+        val end = (slot + LINE).toInt()
+        (prev.layoutParams as LinearLayout.LayoutParams).width = end
+        (next.layoutParams as LinearLayout.LayoutParams).width = end
+        (bar.getChildAt(1).layoutParams as LinearLayout.LayoutParams).width = body.width - 2 * end
+        bar.requestLayout()
     }
 
     private fun draw() {
@@ -87,7 +105,8 @@ class CalendarActivity : Activity() {
             }
         }
         title.text = month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + month.year +
-            "  (goal ${s.goalMinutes} min)"
+            " - Goal " + Stats.goalText(s.goalMinutes) + " / day"
+        body.post { alignArrows() }
         body.removeAllViews()
         val head = LinearLayout(this)
         for (l in Stats.letters(first)) {
