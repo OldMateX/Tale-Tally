@@ -73,7 +73,7 @@ class Settings(ctx: Context) {
     /** The range chosen for one stats widget (falls back to [statsRange]). */
     fun widgetRange(id: Int): String = prefs.getString("statsRange_$id", null) ?: statsRange
     fun setWidgetRange(id: Int, v: String) = prefs.edit().putString("statsRange_$id", v).apply()
-    fun forgetWidget(id: Int) = prefs.edit().remove("statsRange_$id").remove("statsBase_$id").apply()
+    fun forgetWidget(id: Int) = prefs.edit().remove("statsRange_$id").remove("statsBase_$id").remove("statsBase_${id + 1_000_000}").apply()
 
     /** The width (dp) a stats widget had when it was first drawn; 0 = not recorded yet. */
     fun widgetBase(id: Int): Float = prefs.getFloat("statsBase_$id", 0f)

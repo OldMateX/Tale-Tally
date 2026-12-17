@@ -86,9 +86,15 @@ object StatsDraw {
             val range = settings.widgetRange(id)
             val cells = Stats.grid(range, today, first, totals, finished)
             val rows = cells.size / 7
-            val (wDp, hDp) = sizeDp(mgr, id)
-            var base = settings.widgetBase(id)
-            if (base <= 0f) { base = wDp.toFloat(); settings.setWidgetBase(id, base) }
+            val (wDp, hDp) = sizeDp(ctx, mgr, id)
+            // Portrait and landscape report different widths, so each keeps its own starting width.
+            val key = if (ctx.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) id + 1_000_000 else id
+            var base = settings.widgetBase(key)
+            if (base <= 0f) {
+                base = wDp.toFloat()
+                // Only remember a size the launcher really reported (the guess used before it reports is not a start width).
+                if (reported(mgr, id)) settings.setWidgetBase(key, base)
+            }
             val cellW = (((wDp - 8) / 7f - 2f) * density).toInt().coerceAtLeast(8)
             val cellH = (((hDp - 8 - Stats.letterSp(wDp.toFloat(), base) * 1.3f) / rows - 2f) * density).toInt().coerceAtLeast(8)
             val v = RemoteViews(ctx.packageName, R.layout.widget_stats)
@@ -120,10 +126,14 @@ object StatsDraw {
 
     private fun res(ctx: Context, prefix: String, i: Int): Int = ctx.resources.getIdentifier("$prefix$i", "id", ctx.packageName)
 
-    private fun sizeDp(mgr: AppWidgetManager, id: Int): Pair<Int, Int> {
+    private fun reported(mgr: AppWidgetManager, id: Int): Boolean =
+        mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) > 0
+
+    private fun sizeDp(ctx: Context, mgr: AppWidgetManager, id: Int): Pair<Int, Int> {
         val o = mgr.getAppWidgetOptions(id)
-        val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-        val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        val land = ctx.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val w = o.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val h = o.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
         return Pair(if (w > 0) w else 250, if (h > 0) h else 80)
     }
 
