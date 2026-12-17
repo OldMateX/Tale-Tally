@@ -16,7 +16,7 @@ import java.io.IOException
 /**
  * Makes the extra pictures for the books in the Books folder:
  *  - cover-eink.png in each book's .sdr folder (the e-ink version of its cover), and
- *  - one screensaver picture per book in Books/screensavers, named "Title -- Author.png".
+ *  - one screensaver picture per book in the screensaver folder you choose, named "Title -- Author.png".
  * Nothing is ever changed in a book or in the cover KOReader uses. Slow work: call from a background thread.
  */
 object Covers {
@@ -114,14 +114,14 @@ object Covers {
     // ------------------------------------------------------------ screensavers
 
     /**
-     * One picture per book in Books/screensavers, sized to the screen ([screenW] x [screenH]). Books whose
+     * One picture per book in the screensaver folder chosen in Settings, sized to the screen ([screenW] x [screenH]). Books whose
      * pictures are already made (same book, cover, title/author and settings) are skipped.
      */
     fun makeScreensavers(ctx: Context, screenW: Int, screenH: Int, progress: Progress? = null): Result {
         val r = Result()
         val settings = Settings(ctx)
         val booksDir = File(settings.booksDir)
-        val outDir = File(booksDir, SCREENSAVERS)
+        val outDir = settings.screensaverOutDir()
         if (!outDir.isDirectory && !outDir.mkdirs()) {
             r.failed++
             return r

@@ -23,6 +23,23 @@ class Settings(ctx: Context) {
         get() = prefs.getString("fabDir", "$root/Fabularium-Eink") ?: "$root/Fabularium-Eink"
         set(v) = prefs.edit().putString("fabDir", v.trim()).apply()
 
+    /** Where the screensavers are saved. Not set = a "screensavers" folder inside the Books folder. */
+    var screensaverDir: String
+        get() = prefs.getString("screensaverDir", null)?.takeIf { it.isNotBlank() } ?: "$booksDir/screensavers"
+        set(v) = prefs.edit().putString("screensaverDir", v.trim()).apply()
+
+    /** Save them in a subfolder of that folder (named [SCREENSAVER_SUBFOLDER]) instead of straight into it. */
+    var screensaverSubfolder: Boolean
+        get() = prefs.getBoolean("screensaverSubfolder", false)
+        set(v) = prefs.edit().putBoolean("screensaverSubfolder", v).apply()
+
+    /** The folder the screensavers really go in. */
+    fun screensaverOutDir(): File = File(screensaverDir).let { if (screensaverSubfolder) File(it, SCREENSAVER_SUBFOLDER) else it }
+
+    companion object {
+        const val SCREENSAVER_SUBFOLDER = "TTss (Tale Tally screensavers)"
+    }
+
     /** E-ink mode: use the cover-eink picture (or a black-and-white one made here). Off = the colour cover. */
     var einkMode: Boolean
         get() = prefs.getBoolean("einkMode", false)

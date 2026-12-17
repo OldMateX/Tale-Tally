@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var koreaderField: EditText
     private lateinit var booksField: EditText
     private lateinit var fabField: EditText
+    private lateinit var ssField: EditText
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -79,6 +80,18 @@ class MainActivity : Activity() {
         column.addView(label("Fabularium folder", 14f))
         fabField = field("Fabularium folder", settings.fabDir)
         column.addView(fabField)
+        column.addView(label("Screensaver folder (where the screensavers are saved)", 14f))
+        ssField = field("Screensaver folder", settings.screensaverDir)
+        column.addView(ssField)
+        column.addView(
+            android.widget.CheckBox(this).apply {
+                text = "Put them in a subfolder named ${TaleSettings.SCREENSAVER_SUBFOLDER}"
+                textSize = 16f
+                setTextColor(android.graphics.Color.BLACK)
+                isChecked = settings.screensaverSubfolder
+                setOnCheckedChangeListener { _, on -> settings.screensaverSubfolder = on }
+            },
+        )
 
         column.addView(
             android.widget.CheckBox(this).apply {
@@ -130,6 +143,7 @@ class MainActivity : Activity() {
                     settings.koreaderDir = koreaderField.text.toString()
                     settings.booksDir = booksField.text.toString()
                     settings.fabDir = fabField.text.toString()
+                    settings.screensaverDir = ssField.text.toString()
                     refresh()
                 }
             },
