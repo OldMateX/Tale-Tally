@@ -211,20 +211,31 @@ class MainActivity : Activity() {
     }
 
     /** [screensavers] false = the e-ink covers, true = the screensavers. */
+    /** Keeps what is typed in the folder boxes, so a button pressed before "Save folders" uses the new folders. */
+    private fun saveFolders() {
+        val settings = TaleSettings(applicationContext)
+        settings.koreaderDir = koreaderField.text.toString()
+        settings.booksDir = booksField.text.toString()
+        settings.fabDir = fabField.text.toString()
+        settings.screensaverDir = ssField.text.toString()
+    }
+
     private fun runCovers(screensavers: Boolean) {
         val ctx: Context = applicationContext
+        saveFolders()
         val (w, h) = screenPixels()
-        status.text = if (screensavers) "Making screensavers (${w}x$h)..." else "Making e-ink covers..."
+        val where = TaleSettings(ctx).screensaverOutDir().path
+        status.text = if (screensavers) "Making screensavers (${w}x$h) in $where ..." else "Making e-ink covers..."
         Thread {
             val progress = Covers.Progress { done, total ->
-                runOnUiThread { status.text = (if (screensavers) "Screensavers" else "E-ink covers") + ": $done of $total" }
+                runOnUiThread { status.text = (if (screensavers) "Screensavers" else "E-ink covers") + ": $done of $total" + (if (screensavers) "\nin $where" else "") }
             }
             val result = try {
                 if (screensavers) Covers.makeScreensavers(ctx, w, h, progress) else Covers.makeEinkCovers(ctx, progress)
             } catch (e: RuntimeException) {
                 null
             }
-            val message = if (result == null) "That did not finish." else (if (screensavers) "Screensavers: " else "E-ink covers: ") + result
+            val message = if (result == null) "That did not finish." else (if (screensavers) "Screensavers: " else "E-ink covers: ") + result + (if (screensavers) "\nin $where" else "")
             runOnUiThread { status.text = message }
             if (!screensavers) WidgetUpdater.updateAll(ctx, false)
         }.start()
