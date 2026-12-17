@@ -37,7 +37,7 @@ class Settings(ctx: Context) {
     fun screensaverOutDir(): File = File(screensaverDir).let { if (screensaverSubfolder) File(it, SCREENSAVER_SUBFOLDER) else it }
 
     companion object {
-        const val SCREENSAVER_SUBFOLDER = "TTss (Tale Tally screensavers)"
+        const val SCREENSAVER_SUBFOLDER = "TTss"
     }
 
     /** E-ink mode: use the cover-eink picture (or a black-and-white one made here). Off = the colour cover. */
