@@ -73,7 +73,11 @@ class Settings(ctx: Context) {
     /** The range chosen for one stats widget (falls back to [statsRange]). */
     fun widgetRange(id: Int): String = prefs.getString("statsRange_$id", null) ?: statsRange
     fun setWidgetRange(id: Int, v: String) = prefs.edit().putString("statsRange_$id", v).apply()
-    fun forgetWidget(id: Int) = prefs.edit().remove("statsRange_$id").apply()
+    fun forgetWidget(id: Int) = prefs.edit().remove("statsRange_$id").remove("statsBase_$id").apply()
+
+    /** The width (dp) a stats widget had when it was first drawn; 0 = not recorded yet. */
+    fun widgetBase(id: Int): Float = prefs.getFloat("statsBase_$id", 0f)
+    fun setWidgetBase(id: Int, v: Float) = prefs.edit().putFloat("statsBase_$id", v).apply()
 
     /** Tale Tally's own database lives here, where you can see it and copy it. */
     val dbFile: File get() = File(File(root, "Documents/TaleTally"), "taletally.sqlite3")

@@ -28,18 +28,17 @@ object Stats {
     fun letters(first: DayOfWeek): List<String> =
         (0 until 7).map { "MTWTFSS"[first.plus(it.toLong()).value - 1].toString() }
 
-    /** Widget width (dp) at which the weekday letters are 10sp. Wider than this, they grow in the same proportion. */
-    const val BASE_WIDTH_DP = 180f
     const val BASE_LETTER_SP = 10f
-    /** From this many times the base width, the letters become short names (Mon, Tues ...). */
+    /** From this many times the widget's first width, the letters become short names (Mon, Tues ...). */
     const val NAMES_AT = 3f
 
-    fun letterSp(widthDp: Float): Float = BASE_LETTER_SP * maxOf(1f, widthDp / BASE_WIDTH_DP)
+    /** The weekday letters are 10sp at the width the widget was first placed with, and grow in step with the width. */
+    fun letterSp(widthDp: Float, baseDp: Float): Float = BASE_LETTER_SP * maxOf(1f, widthDp / baseDp)
 
-    /** The seven weekday headings starting at [first]: letters, or short names from [NAMES_AT] times the base width. */
-    fun headings(first: DayOfWeek, widthDp: Float): List<String> =
-        if (widthDp / BASE_WIDTH_DP < NAMES_AT) letters(first)
-        else (0 until 7).map { listOf("Mon", "Tues", "Wed", "Thurs", "Fri", "Sat", "Sun")[first.plus(it.toLong()).value - 1] }
+    /** The seven weekday headings starting at [first]: letters, or short names from [NAMES_AT] times the first width. */
+    fun headings(first: DayOfWeek, widthDp: Float, baseDp: Float): List<String> =
+        if (widthDp / baseDp < NAMES_AT) letters(first)
+        else (0 until 7).map { listOf("Mon", "Tues", "Wed", "Thu", "Fri", "Sat", "Sun")[first.plus(it.toLong()).value - 1] }
 
     /** How many rows each range draws for [today]. */
     fun rowCount(range: String, today: LocalDate, first: DayOfWeek): Int = when (range) {
