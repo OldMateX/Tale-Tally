@@ -31,12 +31,14 @@ object Stats {
     const val BASE_LETTER_SP = 10f
     /** From this many times the widget's first width, the letters become short names (Mon, Tues ...). */
     const val NAMES_AT = 2f
+    /** Size of the names at the moment they start. */
+    const val NAMES_SP = 14f
 
     /** The weekday letters are 10sp at the width the widget was first placed with, and grow in step with the width up to [NAMES_AT] times it. */
     fun letterSp(widthDp: Float, baseDp: Float): Float {
         val s = widthDp / baseDp
-        // Letters grow up to double the first width; there the names start again at 10sp and grow from that.
-        return BASE_LETTER_SP * if (s < NAMES_AT) maxOf(1f, s) else s / NAMES_AT
+        // Letters grow up to double the first width; there the names start at 14sp and grow from that.
+        return if (s < NAMES_AT) BASE_LETTER_SP * maxOf(1f, s) else NAMES_SP * s / NAMES_AT
     }
 
     /** The seven weekday headings starting at [first]: letters, or short names from [NAMES_AT] times the first width. */
