@@ -129,7 +129,10 @@ object Covers {
         val eink = settings.einkMode
         val white = settings.fillWhite
         val signature = "$SIGNATURE_VERSION|${screenW}x$screenH|${if (white) "white" else "black"}|${if (eink) "eink" else "colour"}"
-        val old = readIndex(File(outDir, INDEX))
+        val indexFile = File(outDir, INDEX)
+        // A run that was cut off may have left half-written pictures behind: remove them.
+        outDir.listFiles { f -> f.name.endsWith(".png.tmp") }?.forEach { it.delete() }
+        val old = readIndex(indexFile)
         val fresh = LinkedHashMap<String, Pair<String, String>>() // book path -> (stamp, file name)
         val importer = Importer(ctx)
         val used = HashSet<String>()
@@ -150,6 +153,7 @@ object Covers {
                 } else if (render(bytes, screenW, screenH, white, eink, dst)) {
                     if (before != null && before.second != "$name.png") File(outDir, before.second).delete() // title or author changed
                     fresh[b.epub.path] = stamp to "$name.png"
+                    appendIndex(indexFile, b.epub.path, stamp, "$name.png") // saved now, so a cut-off run keeps its progress
                     r.made++
                 } else {
                     used.remove(name.lowercase())
@@ -268,13 +272,22 @@ object Covers {
             if (f.isFile) {
                 for (line in f.readLines()) {
                     val parts = line.split('\t')
-                    if (parts.size == 3) out[parts[0]] = parts[1] to parts[2]
+                    if (parts.size == 3) out[parts[0]] = parts[1] to parts[2] // a later line for the same book wins
                 }
             }
         } catch (e: IOException) {
             // an unreadable list just means everything is checked again
         }
         return out
+    }
+
+    /** One finished book added to the list at once (the list is tidied up at the end of a complete run). */
+    private fun appendIndex(f: File, book: String, stamp: String, name: String) {
+        try {
+            f.appendText("$book\t$stamp\t$name\n")
+        } catch (e: IOException) {
+            // not saved: this book is made again next time
+        }
     }
 
     private fun writeIndex(f: File, entries: Map<String, Pair<String, String>>) {
