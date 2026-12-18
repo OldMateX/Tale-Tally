@@ -9,8 +9,8 @@ object ClockFit {
     /** Width of the whole status line with the date, in multiples of its text size (everything on, so it does not jump). */
     const val ROW_UNITS = 14.1f
 
-    const val DATE_RATIO = 0.55f
-    const val STATUS_RATIO = 0.55f
+    const val DATE_RATIO = 0.40f
+    const val STATUS_RATIO = 0.40f
     private const val PAD_W_DP = 2f
     private const val PAD_H_DP = 6f
     /** Line heights as multiples of the text size, on the generous side so nothing is pushed out of the widget. */
