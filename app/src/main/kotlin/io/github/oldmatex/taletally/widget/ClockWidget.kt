@@ -14,6 +14,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.Path
 import android.graphics.RectF
 import android.net.ConnectivityManager
@@ -106,6 +107,19 @@ object ClockDraw {
         return Status(wifi, bt, charging, pct)
     }
 
+    /** Width of [text] in multiples of its text size, in the device's own font. */
+    private fun measure(text: String, bold: Boolean): Float {
+        val p = Paint()
+        p.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        p.textSize = 100f
+        return p.measureText(text) / 100f
+    }
+
+    private fun metrics(twelveHour: Boolean): ClockFit.Metrics {
+        val time = if (twelveHour) maxOf(measure("00:00 AM", true), measure("00:00 PM", true)) else measure("00:00", true)
+        return ClockFit.Metrics(time, measure("Wed 30 May", false), measure("100%", false))
+    }
+
     fun update(ctx: Context, ids: IntArray) {
         if (ids.isEmpty()) return
         val mgr = AppWidgetManager.getInstance(ctx)
@@ -121,7 +135,7 @@ object ClockDraw {
             val hMin = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
             val hMax = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
             val h = listOf(hMin, hMax).filter { it > 0 }.minOrNull() ?: 80
-            val plan = ClockFit.plan(w.toFloat(), h.toFloat(), !o.hour24, o.date, o.status)
+            val plan = ClockFit.plan(w.toFloat(), h.toFloat(), o.date, o.status, metrics(!o.hour24))
             val v = RemoteViews(ctx.packageName, R.layout.widget_clock)
             val gravity = android.view.Gravity.CENTER_VERTICAL or when (o.align) {
                 0 -> android.view.Gravity.START
