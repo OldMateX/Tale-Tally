@@ -9,9 +9,10 @@ object ClockFit {
     /** Width of the whole status line with the date, in multiples of its text size (everything on, so it does not jump). */
     const val ROW_UNITS = 14.1f
 
-    const val DATE_RATIO = 0.30f
-    const val STATUS_RATIO = 0.30f
-    private const val PAD_DP = 10f
+    const val DATE_RATIO = 0.55f
+    const val STATUS_RATIO = 0.55f
+    private const val PAD_W_DP = 2f
+    private const val PAD_H_DP = 6f
     /** Line heights as multiples of the text size, on the generous side so nothing is pushed out of the widget. */
     private const val TIME_LINE = 1.3f
     private const val STATUS_LINE = 1.4f
@@ -19,8 +20,8 @@ object ClockFit {
     const val MAX_SP = 220f
 
     fun plan(widthDp: Float, heightDp: Float, twelveHour: Boolean, showDate: Boolean, showStatus: Boolean): Plan {
-        val w = (widthDp - PAD_DP).coerceAtLeast(10f)
-        val h = (heightDp - PAD_DP).coerceAtLeast(10f)
+        val w = (widthDp - PAD_W_DP).coerceAtLeast(10f)
+        val h = (heightDp - PAD_H_DP).coerceAtLeast(10f)
         // Widths of the strings in multiples of the time size: "23:59" is about 3.0, "12:59 PM" about 4.6.
         val timeW = if (twelveHour) 4.6f else 3.0f
         if (showDate && showStatus) {

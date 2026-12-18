@@ -8,7 +8,8 @@
     android:background="#FFFFFF"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="4dp">
+    android:paddingTop="2dp"
+    android:paddingBottom="2dp">
 
     <TextClock
         android:id="@+id/clock_time"
