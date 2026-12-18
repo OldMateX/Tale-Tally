@@ -73,11 +73,26 @@ class Settings(ctx: Context) {
     /** The range chosen for one stats widget (falls back to [statsRange]). */
     fun widgetRange(id: Int): String = prefs.getString("statsRange_$id", null) ?: statsRange
     fun setWidgetRange(id: Int, v: String) = prefs.edit().putString("statsRange_$id", v).apply()
-    fun forgetWidget(id: Int) = prefs.edit().remove("statsRange_$id").remove("statsBase_$id").remove("statsBase_${id + 1_000_000}").apply()
+    fun forgetWidget(id: Int) = prefs.edit().remove("statsRange_$id").remove("statsBase_$id").remove("statsBase_${id + 1_000_000}").remove("clock_$id").apply()
 
     /** The width (dp) a stats widget had when it was first drawn; 0 = not recorded yet. */
     fun widgetBase(id: Int): Float = prefs.getFloat("statsBase_$id", 0f)
     fun setWidgetBase(id: Int, v: Float) = prefs.edit().putFloat("statsBase_$id", v).apply()
+
+    /** Clock widget choices for one widget. [align]: 0 left, 1 centre, 2 right. Defaults apply until it is configured. */
+    data class ClockOptions(val hour24: Boolean = true, val date: Boolean = true, val status: Boolean = true, val align: Int = 1)
+
+    fun clockOptions(id: Int): ClockOptions {
+        val v = prefs.getString("clock_$id", null) ?: return ClockOptions()
+        val p = v.split(",")
+        if (p.size < 3) return ClockOptions()
+        return ClockOptions(p[0] == "1", p[1] == "1", p[2] == "1", p.getOrNull(3)?.toIntOrNull()?.coerceIn(0, 2) ?: 1)
+    }
+
+    fun setClockOptions(id: Int, o: ClockOptions) {
+        fun f(b: Boolean) = if (b) "1" else "0"
+        prefs.edit().putString("clock_$id", "${f(o.hour24)},${f(o.date)},${f(o.status)},${o.align}").apply()
+    }
 
     /** Tale Tally's own database lives here, where you can see it and copy it. */
     val dbFile: File get() = File(File(root, "Documents/TaleTally"), "taletally.sqlite3")

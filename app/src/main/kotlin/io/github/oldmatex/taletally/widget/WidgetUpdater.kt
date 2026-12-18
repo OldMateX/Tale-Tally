@@ -62,6 +62,7 @@ object WidgetUpdater {
             import = false
         }
         StatsDraw.updateAll(ctx, import)
+        ClockDraw.updateAll(ctx)
     }
 
     fun update(ctx: Context, ids: IntArray, kind: String, withImport: Boolean) {

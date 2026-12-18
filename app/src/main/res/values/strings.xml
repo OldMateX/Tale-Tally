@@ -5,4 +5,5 @@
     <string name="widget_front_game_desc">The game you last played: cover, title, headline, author, score, rank and progress.</string>
     <string name="widget_front_all_desc">The book or game you used last: cover, title, series or headline, author, time, score, rank and progress.</string>
     <string name="widget_stats_desc">Reading goal: one square per day, black for the part of your goal you read. A cross marks a day you finished a book.</string>
+    <string name="widget_clock_desc">A digital clock, with the date, Wi-Fi, Bluetooth, charging and battery level if you want them.</string>
 </resources>
