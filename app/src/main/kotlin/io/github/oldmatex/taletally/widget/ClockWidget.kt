@@ -131,25 +131,43 @@ object ClockDraw {
             v.setCharSequence(R.id.clock_time, "setFormat12Hour", timeFormat)
             v.setCharSequence(R.id.clock_time, "setFormat24Hour", timeFormat)
             v.setTextViewTextSize(R.id.clock_time, TypedValue.COMPLEX_UNIT_SP, plan.timeSp)
-            v.setViewVisibility(R.id.clock_date, if (o.date) View.VISIBLE else View.GONE)
+            val dateId = if (plan.inline) R.id.clock_date_inline else R.id.clock_date
+            v.setViewVisibility(R.id.clock_date, if (o.date && !plan.inline) View.VISIBLE else View.GONE)
+            v.setViewVisibility(R.id.clock_date_inline, if (o.date && plan.inline) View.VISIBLE else View.GONE)
             if (o.date) {
-                v.setCharSequence(R.id.clock_date, "setFormat12Hour", "EEE d MMM")
-                v.setCharSequence(R.id.clock_date, "setFormat24Hour", "EEE d MMM")
-                v.setTextViewTextSize(R.id.clock_date, TypedValue.COMPLEX_UNIT_SP, plan.dateSp)
+                v.setCharSequence(dateId, "setFormat12Hour", "EEE d MMM")
+                v.setCharSequence(dateId, "setFormat24Hour", "EEE d MMM")
+                v.setTextViewTextSize(dateId, TypedValue.COMPLEX_UNIT_SP, plan.dateSp)
             }
             v.setViewVisibility(R.id.clock_status, if (o.status) View.VISIBLE else View.GONE)
             if (o.status) {
-                val px = (plan.statusSp * density * 1.1f).toInt().coerceAtLeast(8)
-                fun icon(viewId: Int, on: Boolean, draw: (Int) -> Bitmap) {
+                val sp = plan.statusSp * density // one sp in pixels
+                val px = (sp * 1.1f).toInt().coerceAtLeast(8)
+                // Left padding before each item: none for the first, a little between the charge icon and the %,
+                // two spaces between the two connection icons, a wider gap between the different groups.
+                var any = false
+                fun gap(width: Float): Int = if (any) (width * sp).toInt() else 0
+                fun icon(viewId: Int, on: Boolean, before: Float, draw: (Int) -> Bitmap) {
                     v.setViewVisibility(viewId, if (on) View.VISIBLE else View.GONE)
-                    if (on) v.setImageViewBitmap(viewId, draw(px))
+                    if (on) {
+                        v.setImageViewBitmap(viewId, draw(px))
+                        v.setViewPadding(viewId, gap(before), 0, 0, 0)
+                        any = true
+                    }
                 }
-                icon(R.id.clock_wifi, st.wifi, ::wifiIcon)
-                icon(R.id.clock_bt, st.bluetooth, ::bluetoothIcon)
-                icon(R.id.clock_bolt, st.charging, ::boltIcon)
-                v.setViewVisibility(R.id.clock_pct, if (st.percent >= 0) View.VISIBLE else View.GONE)
-                v.setTextViewText(R.id.clock_pct, "${st.percent}%")
-                v.setTextViewTextSize(R.id.clock_pct, TypedValue.COMPLEX_UNIT_SP, plan.statusSp)
+                icon(R.id.clock_bolt, st.charging, 0f, ::boltIcon)
+                val pctOn = st.percent >= 0
+                v.setViewVisibility(R.id.clock_pct, if (pctOn) View.VISIBLE else View.GONE)
+                if (pctOn) {
+                    v.setTextViewText(R.id.clock_pct, "${st.percent}%")
+                    v.setTextViewTextSize(R.id.clock_pct, TypedValue.COMPLEX_UNIT_SP, plan.statusSp)
+                    v.setViewPadding(R.id.clock_pct, gap(0.2f), 0, 0, 0)
+                    any = true
+                }
+                val groupGap = 1.0f
+                icon(R.id.clock_wifi, st.wifi, groupGap, ::wifiIcon)
+                icon(R.id.clock_bt, st.bluetooth, if (st.wifi) 0.6f else groupGap, ::bluetoothIcon)
+                if (plan.inline) v.setViewPadding(R.id.clock_date_inline, gap(groupGap), 0, 0, 0)
             }
             mgr.updateAppWidget(id, v)
         }
