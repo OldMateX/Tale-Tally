@@ -166,6 +166,43 @@ object Covers {
         return r
     }
 
+    const val INBOX = "TTinbox"
+    private val PICTURES = setOf("png", "jpg", "jpeg", "webp", "bmp")
+
+    /** The folder the KOReader patch puts pictures in: TTinbox inside the Books folder. */
+    fun inboxDir(ctx: Context): File = File(Settings(ctx).booksDir, INBOX)
+
+    /**
+     * Turns every picture in the inbox (sent from KOReader) into a screensaver in the screensaver folder,
+     * keeping the name it was sent with, then removes it from the inbox. A picture that cannot be read stays.
+     */
+    fun convertInbox(ctx: Context, screenW: Int, screenH: Int): Result {
+        val r = Result()
+        val inbox = inboxDir(ctx)
+        val files = inbox.listFiles { f -> f.isFile && f.extension.lowercase() in PICTURES }?.sortedBy { it.name } ?: return r
+        if (files.isEmpty()) return r
+        val settings = Settings(ctx)
+        val outDir = settings.screensaverOutDir()
+        if (!outDir.isDirectory && !outDir.mkdirs()) {
+            r.failed += files.size
+            return r
+        }
+        for (f in files) {
+            val base = fileSafe(f.nameWithoutExtension).ifEmpty { "Image" }
+            var name = base
+            var n = 2
+            while (File(outDir, "$name.png").exists()) name = "$base ($n)".also { n++ }
+            val bytes = try { f.readBytes() } catch (e: IOException) { null }
+            if (bytes != null && render(bytes, screenW, screenH, settings.fillWhite, settings.einkMode, File(outDir, "$name.png"))) {
+                f.delete()
+                r.made++
+            } else {
+                r.failed++
+            }
+        }
+        return r
+    }
+
     /** What decides the picture: the book file, its cover, and the title/author files. Same text = nothing to redo. */
     private fun stampOf(b: Book): String {
         val sdrFiles = b.sdr?.listFiles()

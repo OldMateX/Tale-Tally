@@ -182,6 +182,12 @@ class MainActivity : Activity() {
         )
         column.addView(
             Button(this).apply {
+                text = "Make screensavers from KOReader images (TTinbox)"
+                setOnClickListener { runInbox() }
+            },
+        )
+        column.addView(
+            Button(this).apply {
                 text = "Save folders and refresh"
                 setOnClickListener {
                     settings.koreaderDir = koreaderField.text.toString()
@@ -285,6 +291,21 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    /** Pictures sent from KOReader (the "To Tale Tally" button) become screensavers. */
+    private fun runInbox() {
+        val ctx: Context = applicationContext
+        saveFolders()
+        val (w, h) = screenPixels()
+        val where = TaleSettings(ctx).screensaverOutDir().path
+        status.text = "Converting the pictures in ${Covers.inboxDir(ctx).path} ..."
+        Thread {
+            val result = try { Covers.convertInbox(ctx, w, h) } catch (e: RuntimeException) { null }
+            val message = if (result == null) "That did not finish." else
+                (if (result.made + result.failed == 0) "Nothing in ${Covers.inboxDir(ctx).path}." else "Images from KOReader: made ${result.made}, failed ${result.failed}\nin $where")
+            runOnUiThread { status.text = message }
+        }.start()
+    }
+
     private fun refresh() {
         status.text = "Reading KOReader and Fabularium..."
         val ctx: Context = applicationContext
@@ -316,7 +337,7 @@ class MainActivity : Activity() {
             if (TaleSettings(ctx).autoScreensavers && Access.hasAllFiles(ctx)) {
                 val (w, h) = screenPixels()
                 try {
-                    val made = Covers.makeScreensavers(ctx, w, h).made
+                    val made = Covers.makeScreensavers(ctx, w, h).made + Covers.convertInbox(ctx, w, h).made
                     if (made > 0) runOnUiThread { status.text = message + "\nMade $made new screensavers." }
                 } catch (e: RuntimeException) {
                     // screensavers are optional: a failure here must not break the refresh
