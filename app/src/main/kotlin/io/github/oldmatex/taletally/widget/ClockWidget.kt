@@ -117,7 +117,10 @@ object ClockDraw {
             val opts = mgr.getAppWidgetOptions(id)
             val land = ctx.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
             val w = opts.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).let { if (it > 0) it else 160 }
-            val h = opts.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).let { if (it > 0) it else 80 }
+            // The smaller of the two reported heights: if a launcher is vague, too small is better than overflowing.
+            val hMin = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            val hMax = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            val h = listOf(hMin, hMax).filter { it > 0 }.minOrNull() ?: 80
             val plan = ClockFit.plan(w.toFloat(), h.toFloat(), !o.hour24, o.date, o.status)
             val v = RemoteViews(ctx.packageName, R.layout.widget_clock)
             val gravity = android.view.Gravity.CENTER_VERTICAL or when (o.align) {
@@ -130,14 +133,14 @@ object ClockDraw {
             // Both formats are set so the choice here wins over the system's 12/24-hour setting.
             v.setCharSequence(R.id.clock_time, "setFormat12Hour", timeFormat)
             v.setCharSequence(R.id.clock_time, "setFormat24Hour", timeFormat)
-            v.setTextViewTextSize(R.id.clock_time, TypedValue.COMPLEX_UNIT_SP, plan.timeSp)
+            v.setTextViewTextSize(R.id.clock_time, TypedValue.COMPLEX_UNIT_DIP, plan.timeSp)
             val dateId = if (plan.inline) R.id.clock_date_inline else R.id.clock_date
             v.setViewVisibility(R.id.clock_date, if (o.date && !plan.inline) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.clock_date_inline, if (o.date && plan.inline) View.VISIBLE else View.GONE)
             if (o.date) {
                 v.setCharSequence(dateId, "setFormat12Hour", "EEE d MMM")
                 v.setCharSequence(dateId, "setFormat24Hour", "EEE d MMM")
-                v.setTextViewTextSize(dateId, TypedValue.COMPLEX_UNIT_SP, plan.dateSp)
+                v.setTextViewTextSize(dateId, TypedValue.COMPLEX_UNIT_DIP, plan.dateSp)
             }
             v.setViewVisibility(R.id.clock_status, if (o.status) View.VISIBLE else View.GONE)
             if (o.status) {
@@ -160,7 +163,7 @@ object ClockDraw {
                 v.setViewVisibility(R.id.clock_pct, if (pctOn) View.VISIBLE else View.GONE)
                 if (pctOn) {
                     v.setTextViewText(R.id.clock_pct, "${st.percent}%")
-                    v.setTextViewTextSize(R.id.clock_pct, TypedValue.COMPLEX_UNIT_SP, plan.statusSp)
+                    v.setTextViewTextSize(R.id.clock_pct, TypedValue.COMPLEX_UNIT_DIP, plan.statusSp)
                     v.setViewPadding(R.id.clock_pct, gap(0.2f), 0, 0, 0)
                     any = true
                 }
