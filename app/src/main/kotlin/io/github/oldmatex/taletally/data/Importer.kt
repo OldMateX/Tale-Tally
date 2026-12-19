@@ -72,6 +72,7 @@ class Importer(private val ctx: Context) {
         val items = ArrayList<Item>()
         val days = ArrayList<Triple<String, String, Long>>()
         val zone = ZoneId.systemDefault()
+        applyChecksumChanges(store, notes)
         importKoreader(zone, items, days, notes)
         importFabularium(zone, items, days, notes)
         store.inTransaction {
@@ -79,6 +80,34 @@ class Importer(private val ctx: Context) {
             for ((id, day, seconds) in days) store.setDayMax(id, day, seconds)
         }
         return Report(items.count { it.isBook }, items.count { it.isGame }, notes)
+    }
+
+    /**
+     * The KOReader patch's "Save to EPUB" changes a book's checksum (its id here is k:<checksum>) and leaves
+     * "old<TAB>new<TAB>path" lines in TTinbox/checksum-changes.txt. Move each book's records to its new id first, so
+     * the import that follows finds them there instead of starting a second copy of the book.
+     */
+    private fun applyChecksumChanges(store: Store, notes: MutableList<String>) {
+        val file = File(Covers.inboxDir(ctx), "checksum-changes.txt")
+        if (!file.isFile) return
+        val hex = Regex("[0-9a-f]{32}")
+        var moved = 0
+        try {
+            for (line in file.readLines()) {
+                val parts = line.split('\t')
+                if (parts.size < 2) continue
+                val old = parts[0].trim().lowercase()
+                val new = parts[1].trim().lowercase()
+                if (!hex.matches(old) || !hex.matches(new)) continue
+                store.rekey("k:$old", "k:$new")
+                moved++
+            }
+            file.delete()
+        } catch (e: IOException) {
+            notes.add("Could not read ${file.path}: ${e.message}")
+            return
+        }
+        if (moved > 0) notes.add("$moved book(s) saved to their EPUB with new metadata: records moved to the new checksum")
     }
 
     // ---------------------------------------------------------------- KOReader

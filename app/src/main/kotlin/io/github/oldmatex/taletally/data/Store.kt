@@ -113,6 +113,28 @@ class Store private constructor(private val db: SQLiteDatabase) : Closeable {
         db.insertWithOnConflict("item", null, v, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    /**
+     * Moves a book to a new id: its KOReader checksum changed because its metadata was saved into the EPUB.
+     * The days read are merged into the new id (the larger of the two for any day both have), and nothing is lost.
+     */
+    fun rekey(oldId: String, newId: String) {
+        if (oldId == newId) return
+        inTransaction {
+            val oldDays = ArrayList<Pair<String, Long>>()
+            db.rawQuery("SELECT day, seconds FROM day_time WHERE item_id = ?", arrayOf(oldId)).use { c ->
+                while (c.moveToNext()) oldDays.add(c.getString(0) to c.getLong(1))
+            }
+            for ((day, seconds) in oldDays) setDayMax(newId, day, seconds)
+            db.execSQL("DELETE FROM day_time WHERE item_id = ?", arrayOf<Any?>(oldId))
+            val hasNew = db.rawQuery("SELECT 1 FROM item WHERE id = ?", arrayOf(newId)).use { it.moveToFirst() }
+            if (hasNew) {
+                db.execSQL("DELETE FROM item WHERE id = ?", arrayOf<Any?>(oldId))
+            } else {
+                db.execSQL("UPDATE item SET id = ? WHERE id = ?", arrayOf<Any?>(newId, oldId))
+            }
+        }
+    }
+
     /** Keeps the larger of the old and new seconds, so a source that was reset never makes history shrink. */
     fun setDayMax(itemId: String, day: String, seconds: Long) {
         val v = ContentValues()
