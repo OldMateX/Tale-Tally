@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import io.github.oldmatex.taletally.logic.Eink
 import io.github.oldmatex.taletally.logic.EpubCover
+import io.github.oldmatex.taletally.logic.Item
 import io.github.oldmatex.taletally.logic.ScreenFit
 import java.io.BufferedOutputStream
 import java.io.File
@@ -164,6 +165,55 @@ object Covers {
         }
         writeIndex(File(outDir, INDEX), fresh)
         return r
+    }
+
+    // ------------------------------------------------------------ current book
+
+    /**
+     * Saves the screensaver picture of [item] (the book read last) as one file, at the place and under the name chosen in
+     * Settings, so a device can use that one file as its screensaver. Rewritten only when the book, its cover or a setting
+     * changed. Returns true if the file was (re)written.
+     */
+    fun makeCurrentBook(ctx: Context, item: Item?, screenW: Int, screenH: Int): Boolean {
+        val settings = Settings(ctx)
+        if (item == null || !settings.currentBookOn) return false
+        val book = bookOf(settings, item) ?: return false
+        val dst = settings.currentBookFile()
+        val white = settings.fillWhite
+        val eink = settings.einkMode
+        val stamp = "$SIGNATURE_VERSION|${screenW}x$screenH|${if (white) "white" else "black"}|${if (eink) "eink" else "colour"}|" +
+            "${book.epub.path}|${stampOf(book)}|${dst.path}"
+        if (stamp == settings.currentBookStamp && dst.isFile) return false
+        val dir = dst.parentFile ?: return false
+        if (!dir.isDirectory && !dir.mkdirs()) return false
+        val bytes = book.sourceBytes() ?: return false // no cover picture: leave the old file as it is
+        if (!render(bytes, screenW, screenH, white, eink, dst)) return false
+        settings.currentBookStamp = stamp
+        return true
+    }
+
+    /** The book file of an item: its saved path, or failing that a book of the same file name in the Books folder. */
+    private fun bookOf(settings: Settings, item: Item): Book? {
+        val path = item.path ?: return null
+        val direct = File(path)
+        fun make(f: File) = Book(f, File(f.parentFile, f.nameWithoutExtension + ".sdr").takeIf { it.isDirectory })
+        if (direct.isFile) return make(direct)
+        return findBooks(File(settings.booksDir)).firstOrNull { it.epub.name.equals(direct.name, ignoreCase = true) }
+    }
+
+    /** The screen size in pixels, portrait way round (the same as the screensavers made from the app). */
+    fun screenPixels(ctx: Context): Pair<Int, Int> {
+        val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
+        val (a, b) = if (android.os.Build.VERSION.SDK_INT >= 30) {
+            val r = wm.maximumWindowMetrics.bounds
+            r.width() to r.height()
+        } else {
+            val m = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.getRealMetrics(m)
+            m.widthPixels to m.heightPixels
+        }
+        return minOf(a, b) to maxOf(a, b)
     }
 
     const val INBOX = "TTinbox"

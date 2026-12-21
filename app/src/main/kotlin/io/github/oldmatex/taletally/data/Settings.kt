@@ -55,6 +55,32 @@ class Settings(ctx: Context) {
         get() = prefs.getBoolean("autoScreensavers", false)
         set(v) = prefs.edit().putBoolean("autoScreensavers", v).apply()
 
+    /** Keep one picture of the current book's screensaver, at a place and name you choose, up to date. */
+    var currentBookOn: Boolean
+        get() = prefs.getBoolean("currentBookOn", false)
+        set(v) = prefs.edit().putBoolean("currentBookOn", v).apply()
+
+    /** The folder for that picture. Not set = the Books folder. */
+    var currentBookDir: String
+        get() = prefs.getString("currentBookDir", null)?.takeIf { it.isNotBlank() } ?: booksDir
+        set(v) = prefs.edit().putString("currentBookDir", v.trim()).apply()
+
+    /** Its file name (always saved as a PNG, so ".png" is added if missing). */
+    var currentBookName: String
+        get() = prefs.getString("currentBookName", null)?.takeIf { it.isNotBlank() } ?: "current-book.png"
+        set(v) = prefs.edit().putString("currentBookName", v.trim()).apply()
+
+    /** What the picture was last made from, so it is only rewritten when the book (or a setting) changes. */
+    var currentBookStamp: String
+        get() = prefs.getString("currentBookStamp", "") ?: ""
+        set(v) = prefs.edit().putString("currentBookStamp", v).apply()
+
+    fun currentBookFile(): File {
+        var name = currentBookName.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "current-book.png" }
+        if (!name.lowercase().endsWith(".png")) name = name.substringBeforeLast('.', name) + ".png"
+        return File(currentBookDir, name)
+    }
+
     /** Daily reading goal in minutes (books and games together). */
     var goalMinutes: Int
         get() = prefs.getInt("goalMinutes", 20)

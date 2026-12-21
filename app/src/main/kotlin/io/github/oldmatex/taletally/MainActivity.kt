@@ -36,6 +36,8 @@ class MainActivity : Activity() {
     private lateinit var booksField: EditText
     private lateinit var fabField: EditText
     private lateinit var ssField: EditText
+    private lateinit var currentDirField: EditText
+    private lateinit var currentNameField: EditText
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -125,6 +127,45 @@ class MainActivity : Activity() {
             },
         )
         column.addView(
+            android.widget.CheckBox(this).apply {
+                text = "Keep one picture of the book I read last up to date (for a device screensaver)"
+                textSize = 16f
+                setTextColor(android.graphics.Color.BLACK)
+                isChecked = settings.currentBookOn
+                setOnCheckedChangeListener { _, on ->
+                    settings.currentBookOn = on
+                    saveFolders()
+                    val ctx: Context = applicationContext
+                    Thread { WidgetUpdater.updateAll(ctx, false) }.start()
+                }
+            },
+        )
+        column.addView(label("Folder for that picture (not set = the Books folder)", 14f))
+        currentDirField = field("Current book folder", settings.currentBookDir)
+        column.addView(currentDirField)
+        column.addView(label("Its file name", 14f))
+        currentNameField = field("File name", settings.currentBookName)
+        column.addView(currentNameField)
+        column.addView(
+            Button(this).apply {
+                text = "Make the current book picture now"
+                setOnClickListener {
+                    saveFolders()
+                    val ctx: Context = applicationContext
+                    status.text = "Making ${TaleSettings(ctx).currentBookFile().path} ..."
+                    Thread {
+                        val s = TaleSettings(ctx)
+                        s.currentBookStamp = "" // force it
+                        WidgetUpdater.updateAll(ctx, false)
+                        runOnUiThread {
+                            status.text = if (s.currentBookFile().isFile) "Current book picture: ${s.currentBookFile().path}"
+                            else "Could not make it: switch it on above, and check the book has a cover."
+                        }
+                    }.start()
+                }
+            },
+        )
+        column.addView(
             Button(this).apply {
                 text = "Make e-ink covers for books"
                 setOnClickListener { runCovers(false) }
@@ -193,7 +234,7 @@ class MainActivity : Activity() {
                     settings.koreaderDir = koreaderField.text.toString()
                     settings.booksDir = booksField.text.toString()
                     settings.fabDir = fabField.text.toString()
-                    settings.screensaverDir = ssField.text.toString()
+                    saveFolders()
                     refresh()
                 }
             },
@@ -268,6 +309,8 @@ class MainActivity : Activity() {
         settings.booksDir = booksField.text.toString()
         settings.fabDir = fabField.text.toString()
         settings.screensaverDir = ssField.text.toString()
+        settings.currentBookDir = currentDirField.text.toString()
+        settings.currentBookName = currentNameField.text.toString()
     }
 
     private fun runCovers(screensavers: Boolean) {

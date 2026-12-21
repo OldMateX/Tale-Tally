@@ -13,6 +13,9 @@ import io.github.oldmatex.taletally.LaunchActivity
 import io.github.oldmatex.taletally.R
 import io.github.oldmatex.taletally.cover.CoverProvider
 import io.github.oldmatex.taletally.data.Importer
+import io.github.oldmatex.taletally.data.Settings
+import io.github.oldmatex.taletally.data.Access
+import io.github.oldmatex.taletally.data.Covers
 import io.github.oldmatex.taletally.data.Store
 import io.github.oldmatex.taletally.logic.Fit
 import io.github.oldmatex.taletally.logic.FitInput
@@ -63,6 +66,20 @@ object WidgetUpdater {
         }
         StatsDraw.updateAll(ctx, import)
         ClockDraw.updateAll(ctx)
+        updateCurrentBook(ctx)
+    }
+
+    /** Keeps the "current book" screensaver file in step with the book read last (when that is switched on). */
+    private fun updateCurrentBook(ctx: Context) {
+        val settings = Settings(ctx)
+        if (!settings.currentBookOn || !Access.hasAllFiles(ctx)) return
+        try {
+            val item = synchronized(lock) { Store.open(ctx)?.use { Rules.frontBook(it.allItems()) } }
+            val (w, h) = Covers.screenPixels(ctx)
+            Covers.makeCurrentBook(ctx, item, w, h)
+        } catch (e: RuntimeException) {
+            // optional extra: a failure here must not break the widgets
+        }
     }
 
     fun update(ctx: Context, ids: IntArray, kind: String, withImport: Boolean) {
