@@ -67,9 +67,9 @@ class Settings(ctx: Context) {
         get() = prefs.getBoolean("currentBookOn", false)
         set(v) = prefs.edit().putBoolean("currentBookOn", v).apply()
 
-    /** The folder for that picture. Not set = the Books folder. */
+    /** The folder for that picture. Not set = the Pictures folder on the main storage. */
     var currentBookDir: String
-        get() = prefs.getString("currentBookDir", null)?.takeIf { it.isNotBlank() } ?: booksDir
+        get() = prefs.getString("currentBookDir", null)?.takeIf { it.isNotBlank() } ?: "$root/Pictures"
         set(v) = prefs.edit().putString("currentBookDir", v.trim()).apply()
 
     /** Its file name (always saved as a PNG, so ".png" is added if missing). */

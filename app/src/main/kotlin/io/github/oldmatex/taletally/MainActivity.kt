@@ -140,7 +140,7 @@ class MainActivity : Activity() {
                 }
             },
         )
-        column.addView(label("Folder for that picture (not set = the Books folder)", 14f))
+        column.addView(label("Folder for that picture (not set = the Pictures folder)", 14f))
         currentDirField = field("Current book folder", settings.currentBookDir)
         column.addView(currentDirField)
         column.addView(label("Its file name", 14f))
