@@ -19,6 +19,7 @@
 
     <application
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="Tale Tally"
         android:requestLegacyExternalStorage="true"
         android:theme="@style/AppTheme">

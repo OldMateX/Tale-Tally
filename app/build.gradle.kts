@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.oldmatex.taletally"
         minSdk = 28
         targetSdk = 36
-        versionCode = 50
-        versionName = "0.7.3"
+        versionCode = 51
+        versionName = "0.7.4"
     }
 
     compileOptions {
