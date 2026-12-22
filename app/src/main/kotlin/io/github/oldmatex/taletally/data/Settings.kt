@@ -38,7 +38,14 @@ class Settings(ctx: Context) {
 
     companion object {
         const val SCREENSAVER_SUBFOLDER = "TTss"
+        const val INBOX = "TTinbox"
     }
+
+    /** Where pictures (and the KOReader patch's notes) are dropped for Tale Tally: Pictures/TTinbox on the main storage. */
+    fun inboxDir(): File = File(root, "Pictures/$INBOX")
+
+    /** The old place, inside the Books folder: still read, so nothing left there before the move is lost. */
+    fun oldInboxDir(): File = File(booksDir, INBOX)
 
     /** E-ink mode: use the cover-eink picture (or a black-and-white one made here). Off = the colour cover. */
     var einkMode: Boolean

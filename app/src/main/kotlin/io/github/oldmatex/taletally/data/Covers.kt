@@ -216,20 +216,29 @@ object Covers {
         return minOf(a, b) to maxOf(a, b)
     }
 
-    const val INBOX = "TTinbox"
-    private val PICTURES = setOf("png", "jpg", "jpeg", "webp", "bmp")
+    const val INBOX = Settings.INBOX
+    private val PICTURES = setOf("png", "jpg", "jpeg", "webp", "bmp", "gif", "heic", "heif")
 
-    /** The folder the KOReader patch puts pictures in: TTinbox inside the Books folder. */
-    fun inboxDir(ctx: Context): File = File(Settings(ctx).booksDir, INBOX)
+    /** The folder pictures go in (the KOReader patch saves there too): Pictures/TTinbox on the main storage. */
+    fun inboxDir(ctx: Context): File = Settings(ctx).inboxDir()
+
+    /** Every inbox to read: the current one, then the old one inside the Books folder if it is still there. */
+    fun inboxDirs(ctx: Context): List<File> {
+        val s = Settings(ctx)
+        return listOf(s.inboxDir(), s.oldInboxDir()).distinctBy { it.absolutePath }
+    }
 
     /**
-     * Turns every picture in the inbox (sent from KOReader) into a screensaver in the screensaver folder,
-     * keeping the name it was sent with, then removes it from the inbox. A picture that cannot be read stays.
+     * Turns every picture in the inbox (sent from KOReader, or dropped in by you) into a screensaver in the screensaver
+     * folder, keeping the name it has, then removes it from the inbox. A picture that cannot be read stays.
      */
     fun convertInbox(ctx: Context, screenW: Int, screenH: Int): Result {
         val r = Result()
         val inbox = inboxDir(ctx)
-        val files = inbox.listFiles { f -> f.isFile && f.extension.lowercase() in PICTURES }?.sortedBy { it.name } ?: return r
+        if (!inbox.exists()) inbox.mkdirs() // so there is a folder to drop pictures in
+        val files = inboxDirs(ctx)
+            .flatMap { d -> d.listFiles { f -> f.isFile && f.extension.lowercase() in PICTURES }?.toList() ?: emptyList() }
+            .sortedBy { it.name }
         if (files.isEmpty()) return r
         val settings = Settings(ctx)
         val outDir = settings.screensaverOutDir()

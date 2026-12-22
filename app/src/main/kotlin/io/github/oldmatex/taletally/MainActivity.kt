@@ -223,7 +223,7 @@ class MainActivity : Activity() {
         )
         column.addView(
             Button(this).apply {
-                text = "Make screensavers from KOReader images (TTinbox)"
+                text = "Make screensavers from the pictures in TTinbox"
                 setOnClickListener { runInbox() }
             },
         )
@@ -334,7 +334,7 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    /** Pictures sent from KOReader (the "To Tale Tally" button) become screensavers. */
+    /** Pictures in TTinbox (sent from KOReader with "To Tale Tally", or dropped in by you) become screensavers. */
     private fun runInbox() {
         val ctx: Context = applicationContext
         saveFolders()
@@ -344,7 +344,7 @@ class MainActivity : Activity() {
         Thread {
             val result = try { Covers.convertInbox(ctx, w, h) } catch (e: RuntimeException) { null }
             val message = if (result == null) "That did not finish." else
-                (if (result.made + result.failed == 0) "Nothing in ${Covers.inboxDir(ctx).path}." else "Images from KOReader: made ${result.made}, failed ${result.failed}\nin $where")
+                (if (result.made + result.failed == 0) "Nothing in ${Covers.inboxDir(ctx).path}." else "Pictures from TTinbox: made ${result.made}, failed ${result.failed}\nin $where")
             runOnUiThread { status.text = message }
         }.start()
     }

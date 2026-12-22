@@ -84,28 +84,29 @@ class Importer(private val ctx: Context) {
 
     /**
      * The KOReader patch's "Save to EPUB" changes a book's checksum (its id here is k:<checksum>) and leaves
-     * "old<TAB>new<TAB>path" lines in TTinbox/checksum-changes.txt. Move each book's records to its new id first, so
+     * "old<TAB>new<TAB>path" lines in Pictures/TTinbox/checksum-changes.txt (or the old TTinbox inside the Books folder). Move each book's records to its new id first, so
      * the import that follows finds them there instead of starting a second copy of the book.
      */
     private fun applyChecksumChanges(store: Store, notes: MutableList<String>) {
-        val file = File(Covers.inboxDir(ctx), "checksum-changes.txt")
-        if (!file.isFile) return
         val hex = Regex("[0-9a-f]{32}")
         var moved = 0
-        try {
-            for (line in file.readLines()) {
-                val parts = line.split('\t')
-                if (parts.size < 2) continue
-                val old = parts[0].trim().lowercase()
-                val new = parts[1].trim().lowercase()
-                if (!hex.matches(old) || !hex.matches(new)) continue
-                store.rekey("k:$old", "k:$new")
-                moved++
+        for (dir in Covers.inboxDirs(ctx)) {
+            val file = File(dir, "checksum-changes.txt")
+            if (!file.isFile) continue
+            try {
+                for (line in file.readLines()) {
+                    val parts = line.split('\t')
+                    if (parts.size < 2) continue
+                    val old = parts[0].trim().lowercase()
+                    val new = parts[1].trim().lowercase()
+                    if (!hex.matches(old) || !hex.matches(new)) continue
+                    store.rekey("k:$old", "k:$new")
+                    moved++
+                }
+                file.delete()
+            } catch (e: IOException) {
+                notes.add("Could not read ${file.path}: ${e.message}")
             }
-            file.delete()
-        } catch (e: IOException) {
-            notes.add("Could not read ${file.path}: ${e.message}")
-            return
         }
         if (moved > 0) notes.add("$moved book(s) saved to their EPUB with new metadata: records moved to the new checksum")
     }
